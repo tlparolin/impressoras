@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.egg-info/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Ambientes
+.venv/
+venv/
+env/
+ambiente/
+
+# Segredos e configurações locais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+
+# IDE / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Dados sintéticos versionáveis ficam diretamente em data/
+outputs/*
+!outputs/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# Documento real do fornecedor usado apenas como referência local
+/data/Demonstrativo.pdf
+
+# Arquivos temporários
+*.tmp
+*.bak
+*.swp

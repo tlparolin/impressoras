@@ -1,0 +1,107 @@
+# Automação da Conferência de Contrato de Outsourcing de Impressão
+
+Aplicação de linha de comando para conferir mensalmente os dados de faturamento do contrato de outsourcing de impressão.
+O sistema compara os registros, calcula consumos e valores conforme as tarifas configuradas e apresenta divergências e
+pendências para análise.
+
+## Funcionamento
+
+O programa cruza os dados de faturamento extraídos do PDF fornecido pela empresa de outsourcing com as métricas
+coletadas no Zabbix, auditando o consumo das impressoras. O fluxo de execução segue estas etapas:
+
+1. **Identificação e Consulta:** Localiza os equipamentos no Zabbix pelo número de série (`inventory.serialno_a`) e
+   obtém o modelo do equipamento a partir de `inventory.type_full`.
+2. **Cálculo de Consumo:** Apura o total impresso no período usando a primeira leitura disponível a partir do início do
+   primeiro dia do período solicitado e a última leitura até o fim do último dia do mesmo período, preservando os
+   horários exatos de coleta. O período é informado pelo usuário.
+3. **Regras por Tipo de Equipamento:** Trata separadamente os contadores de impressoras monocromáticas e coloridas,
+   seguindo as regras da especificação funcional.
+4. **Auditoria e Comparação:** Confronta os valores cobrados no PDF com os dados do Zabbix, apontando ausências,
+   pendências, anomalias e divergências sem alterar ou descartar nenhum registro.
+5. **Resultado:** Gera um único arquivo CSV com conferência por equipamento, totais globais por categoria e pendências.
+
+## Pré-Requisitos para Instalação
+
+- [uv](https://docs.astral.sh/uv/). - Gerenciador de pacotes e projetos Python
+
+## Instalação
+
+```bash
+git clone https://github.com/tlparolin/impressoras.git
+cd impressoras
+uv sync
+```
+
+Configure as variáveis obrigatórias em um arquivo `.env` local, usando `.env.example` como referência. As URLs,
+credenciais, identificadores de itens e tarifas são configurações de ambiente.
+
+Tarifas devem usar ponto como separador decimal (por exemplo, `0.03`), e os limites mensais devem ser inteiros.
+Configure também `TIMEZONE_APURACAO` com o identificador IANA do fuso horário usado para definir os limites do mês, por
+exemplo, `America/Sao_Paulo`.
+
+Para a consulta ao Zabbix, o token deve ter permissão de leitura para hosts, itens e históricos. A API oficial utiliza
+JSON-RPC sobre HTTP e aceita tokens no cabeçalho `Authorization: Bearer`; consulte a
+[documentação da API do Zabbix](https://www.zabbix.com/documentation/8.0/en/manual/api).
+
+## Execução
+
+Consulte as opções da CLI sem carregar o arquivo `.env`:
+
+```bash
+uv run python -m project --help
+```
+
+Valide as tarifas e os limites configurados no `.env`:
+
+```bash
+uv run python -m project --check-config
+```
+
+Os argumentos previstos para a conferência são:
+
+- `-m`, `--period MM-YYYY`: mês de apuração (por exemplo, `10-2026`).
+- `-i`, `--pdf ARQUIVO`: PDF de faturamento do fornecedor.
+- `-o`, `--output ARQUIVO`: caminho do CSV; padrão: saída padrão (`stdout`).
+- `--check-config`: valida o `.env` sem fazer chamadas ao Zabbix.
+- `-h`, `--help`: exibe a ajuda da CLI.
+
+O programa interpreta o leiaute tabular conhecido do demonstrativo, consulta hosts e históricos pela API oficial somente
+de leitura do Zabbix e mantém os dados em memória. Compara a produção por equipamento e calcula os totais globais PB e
+colorido, aplicando o limite mensal à soma de todas as impressoras. O excedente é compartilhado e usa a mesma tarifa por
+página. A comparação do total calculado com o total da fatura é exata. Linhas ambíguas e históricos incompletos são
+sinalizados como pendência. O CSV inclui contadores, horários, valores e totais para conferência. Arquivos de saída
+existentes não são sobrescritos.
+
+## Testes e qualidade
+
+Utilize os comandos abaixo para rodar os testes e validar a padronização do código e da documentação:
+
+```bash
+# Executa os testes automatizados da aplicação
+uv run pytest
+
+# Verifica se a formatação do código Python está no padrão (sem alterar arquivos)
+uv run ruff format --check .
+
+# Analisa o código em busca de erros, bugs potenciais e problemas de estilo
+uv run ruff check .
+
+# Verifica se os arquivos Markdown (.md) estão formatados corretamente
+uv run mdformat --check .
+
+# Formata automaticamente todos os arquivos Markdown (.md) do projeto
+uv run mdformat .
+```
+
+## Uso de IA
+
+A inteligência artificial foi utilizada como ferramenta de apoio ao desenvolvimento, auxiliando no planejamento, na
+elaboração da especificação, na organização do código, na identificação de problemas e na criação e revisão de testes e
+documentação.
+
+O código produzido com auxílio de IA foi revisado e validado antes de ser utilizado. As regras de negócio e os
+resultados da conferência foram verificados por meio de testes e comparação com dados conhecidos.
+
+A IA não é um componente da aplicação: o programa não utiliza modelos de linguagem ou serviços de inteligência
+artificial durante sua execução. A conferência é realizada por meio de regras programadas, consulta à API do Zabbix e
+análise do relatório PDF.
