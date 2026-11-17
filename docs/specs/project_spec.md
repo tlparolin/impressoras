@@ -23,11 +23,11 @@ os consumos calculados correspondem aos resultados esperados.
 
 1. Dado um relatório em PDF válido e históricos suficientes no Zabbix, quando a conferência for executada, então o
    sistema deverá calcular o consumo de cada impressora e compará-lo com os valores faturados.
-2. Dada uma impressora monocromática, quando o consumo for calculado, então deverá ser utilizada a diferença entre as
+1. Dada uma impressora monocromática, quando o consumo for calculado, então deverá ser utilizada a diferença entre as
    leituras inicial e final do contador total.
-3. Dada uma impressora colorida, quando o consumo for calculado, então deverão ser consideradas separadamente as
+1. Dada uma impressora colorida, quando o consumo for calculado, então deverão ser consideradas separadamente as
    diferenças dos contadores de páginas em preto e branco e coloridas.
-4. Dado um equipamento presente no relatório e no Zabbix, quando os registros forem relacionados, então deverá ser
+1. Dado um equipamento presente no relatório e no Zabbix, quando os registros forem relacionados, então deverá ser
    utilizado o número de série como identificador principal.
 
 ### História de Usuário 2 — Identificar divergências e pendências (Prioridade: P1)
@@ -45,15 +45,15 @@ negativos e divergências de valores para verificar se todas as situações são
 
 1. Dado um equipamento sem histórico suficiente para determinar o consumo mensal, quando a conferência for executada,
    então deverá ser registrada uma pendência.
-2. Dado um equipamento cujo consumo calculado seja negativo, quando a conferência for executada, então deverá ser
+1. Dado um equipamento cujo consumo calculado seja negativo, quando a conferência for executada, então deverá ser
    indicada uma anomalia, sem correção automática do valor.
-3. Dado um equipamento presente no relatório, mas não localizado no Zabbix, quando a conferência for executada, então
+1. Dado um equipamento presente no relatório, mas não localizado no Zabbix, quando a conferência for executada, então
    deverá ser indicada a ausência de correspondência.
-4. Dado um equipamento localizado no Zabbix, mas ausente no relatório, quando a conferência for executada, então deverá
+1. Dado um equipamento localizado no Zabbix, mas ausente no relatório, quando a conferência for executada, então deverá
    ser indicada a ausência no faturamento.
-5. Dado um registro do PDF com número de série ausente, duplicado ou ambíguo, quando a conferência for executada, então
+1. Dado um registro do PDF com número de série ausente, duplicado ou ambíguo, quando a conferência for executada, então
    o registro deverá ser sinalizado para análise manual.
-6. Dado um valor faturado diferente do valor calculado, quando a conferência for executada, então deverá ser registrada
+1. Dado um valor faturado diferente do valor calculado, quando a conferência for executada, então deverá ser registrada
    uma divergência no relatório.
 
 ### História de Usuário 3 — Gerar relatório da conferência (Prioridade: P1)
@@ -70,9 +70,9 @@ corretamente os equipamentos, os consumos, os valores e as inconsistências.
 **Cenários de aceitação:**
 
 1. Dada uma conferência concluída, quando o sistema for executado, então deverá gerar um relatório CSV.
-2. Dada uma impressora com divergência ou pendência, quando o relatório for gerado, então deverá apresentar a
+1. Dada uma impressora com divergência ou pendência, quando o relatório for gerado, então deverá apresentar a
    identificação do equipamento e a descrição do problema.
-3. Dado um equipamento conferido com sucesso, quando o relatório for gerado, então deverá apresentar as leituras inicial
+1. Dado um equipamento conferido com sucesso, quando o relatório for gerado, então deverá apresentar as leituras inicial
    e final, seus horários, o consumo calculado e os valores correspondentes.
 
 ## Casos extremos

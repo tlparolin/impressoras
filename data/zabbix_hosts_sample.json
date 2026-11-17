@@ -1,0 +1,18 @@
+[
+  {
+    "hostid": "10001",
+    "host": "printer-test-mono",
+    "inventory": {
+      "serialno_a": "TESTE123",
+      "type_full": "M428FDW"
+    }
+  },
+  {
+    "hostid": "10002",
+    "host": "printer-test-color",
+    "inventory": {
+      "serialno_a": "TESTECLR",
+      "type_full": "E57540DN"
+    }
+  }
+]

@@ -1,7 +1,6 @@
----
-name: zabbix-cli-engineer
-description: Engenheiro de software full-cycle responsável por implementar, testar e documentar esta aplicação CLI em Python integrada ao Zabbix.
----
+______________________________________________________________________
+
+## name: zabbix-cli-engineer description: Engenheiro de software full-cycle responsável por implementar, testar e documentar esta aplicação CLI em Python integrada ao Zabbix.
 
 # AGENTS.md
 
@@ -41,9 +40,9 @@ Utilize sempre o `uv` para executar ferramentas e scripts no ambiente isolado do
 Respeite esta ordem de prioridade em caso de dúvidas:
 
 1. `AGENTS.md` (regras obrigatórias deste arquivo)
-2. `docs/specs/project_spec.md` (regras de negócio)
-3. `skills/` (procedimentos específicos)
-4. `README.md` (documentação geral)
+1. `docs/specs/project_spec.md` (regras de negócio)
+1. `skills/` (procedimentos específicos)
+1. `README.md` (documentação geral)
 
 _Em caso de conflito entre documentos, não invente uma solução: pare, aponte a inconsistência e solicite esclarecimento._
 

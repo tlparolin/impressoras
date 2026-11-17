@@ -11,14 +11,14 @@ coletadas no Zabbix, auditando o consumo das impressoras. O fluxo de execução 
 
 1. **Identificação e Consulta:** Localiza os equipamentos no Zabbix pelo número de série (`inventory.serialno_a`) e
    obtém o modelo do equipamento a partir de `inventory.type_full`.
-2. **Cálculo de Consumo:** Apura o total impresso no período usando a primeira leitura disponível a partir do início do
+1. **Cálculo de Consumo:** Apura o total impresso no período usando a primeira leitura disponível a partir do início do
    primeiro dia do período solicitado e a última leitura até o fim do último dia do mesmo período, preservando os
    horários exatos de coleta. O período é informado pelo usuário.
-3. **Regras por Tipo de Equipamento:** Trata separadamente os contadores de impressoras monocromáticas e coloridas,
+1. **Regras por Tipo de Equipamento:** Trata separadamente os contadores de impressoras monocromáticas e coloridas,
    seguindo as regras da especificação funcional.
-4. **Auditoria e Comparação:** Confronta os valores cobrados no PDF com os dados do Zabbix, apontando ausências,
+1. **Auditoria e Comparação:** Confronta os valores cobrados no PDF com os dados do Zabbix, apontando ausências,
    pendências, anomalias e divergências sem alterar ou descartar nenhum registro.
-5. **Resultado:** Gera um único arquivo CSV com conferência por equipamento, totais globais por categoria e pendências.
+1. **Resultado:** Gera um único arquivo CSV com conferência por equipamento, totais globais por categoria e pendências.
 
 ## Pré-Requisitos para Instalação
 
@@ -30,6 +30,12 @@ coletadas no Zabbix, auditando o consumo das impressoras. O fluxo de execução 
 git clone https://github.com/tlparolin/impressoras.git
 cd impressoras
 uv sync
+```
+
+Para desenvolver ou executar os verificadores, instale também as dependências de desenvolvimento:
+
+```bash
+uv sync --extra dev
 ```
 
 Configure as variáveis obrigatórias em um arquivo `.env` local, usando `.env.example` como referência. As URLs,
@@ -61,9 +67,19 @@ Os argumentos previstos para a conferência são:
 
 - `-m`, `--period MM-YYYY`: mês de apuração (por exemplo, `10-2026`).
 - `-i`, `--pdf ARQUIVO`: PDF de faturamento do fornecedor.
-- `-o`, `--output ARQUIVO`: caminho do CSV; padrão: saída padrão (`stdout`).
+- `-o`, `--output ARQUIVO`: caminho do CSV; padrão: `conferencia-MM-YYYY.csv` no diretório atual.
 - `--check-config`: valida o `.env` sem fazer chamadas ao Zabbix.
 - `-h`, `--help`: exibe a ajuda da CLI.
+
+Exemplo de execução:
+
+```bash
+uv run python -m project --period 10-2026 --pdf data/Demonstrativo.pdf --output outputs/conferencia-10-2026.csv
+```
+
+O arquivo CSV é salvo em disco e não sobrescreve um arquivo existente. Ele contém linhas de equipamento, resumo por
+categoria, resumo do total e eventuais pendências. Os campos monetários usam ponto decimal e o arquivo usa codificação
+UTF-8 com BOM para abrir corretamente em planilhas comuns.
 
 O programa interpreta o leiaute tabular conhecido do demonstrativo, consulta hosts e históricos pela API oficial somente
 de leitura do Zabbix e mantém os dados em memória. Compara a produção por equipamento e calcula os totais globais PB e
@@ -77,8 +93,8 @@ existentes não são sobrescritos.
 Utilize os comandos abaixo para rodar os testes e validar a padronização do código e da documentação:
 
 ```bash
-# Executa os testes automatizados da aplicação
-uv run pytest
+# Executa os testes com a cobertura do código-fonte
+uv run pytest -v --cov=src --cov-report=term-missing
 
 # Verifica se a formatação do código Python está no padrão (sem alterar arquivos)
 uv run ruff format --check .
