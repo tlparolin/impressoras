@@ -170,6 +170,8 @@ def extract_invoice(path: Path) -> tuple[list[InvoiceLine], list[str]]:
     pending: list[str] = []
     for raw_line in text.splitlines():
         line = " ".join(raw_line.split())
+        line = re.sub(r"-(?=R\$)", "- ", line)
+        line = re.sub(r"(?<=\d)R\$", " R$", line)
         if not line:
             continue
         match = _ROW_PATTERN.match(line)
