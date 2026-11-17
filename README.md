@@ -39,13 +39,13 @@ uv sync --extra dev
 ```
 
 Configure as variáveis obrigatórias em um arquivo `.env` local, usando `.env.example` como referência. As URLs,
-credenciais, identificadores de itens e tarifas são configurações de ambiente.
+credenciais, grupo de hosts, identificadores de itens e tarifas são configurações de ambiente.
 
 Tarifas devem usar ponto como separador decimal (por exemplo, `0.03`), e os limites mensais devem ser inteiros.
 Configure também `TIMEZONE_APURACAO` com o identificador IANA do fuso horário usado para definir os limites do mês, por
 exemplo, `America/Sao_Paulo`.
 
-Para a consulta ao Zabbix, o token deve ter permissão de leitura para hosts, itens e históricos. A API oficial utiliza
+Para a consulta ao Zabbix, o token deve ter permissão de leitura para grupos de hosts, hosts, itens e históricos. A API oficial utiliza
 JSON-RPC sobre HTTP e aceita tokens no cabeçalho `Authorization: Bearer`; consulte a
 [documentação da API do Zabbix](https://www.zabbix.com/documentation/8.0/en/manual/api).
 

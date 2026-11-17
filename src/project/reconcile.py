@@ -27,6 +27,7 @@ class Configuration:
 
     api_url: str
     token: str
+    host_group: str
     total_key: str
     bw_key: str
     color_key: str
@@ -109,6 +110,7 @@ def validate_configuration(environment: Any) -> Configuration:
     config = Configuration(
         api_url=required("ZABBIX_API_URL"),
         token=required("ZABBIX_API_TOKEN"),
+        host_group=required("ZABBIX_HOST_GROUP"),
         total_key=required("ZABBIX_ITEM_KEY_TOTAL_PAGES"),
         bw_key=required("ZABBIX_ITEM_KEY_BW_PAGES"),
         color_key=required("ZABBIX_ITEM_KEY_COLOR_PAGES"),
@@ -240,12 +242,34 @@ def _json_rpc(
 
 
 def _hosts(config: Configuration) -> list[dict[str, Any]]:
+    groups = _json_rpc(
+        config.api_url,
+        config.token,
+        config.timeout,
+        "hostgroup.get",
+        {"output": ["groupid"], "filter": {"name": [config.host_group]}},
+    )
+    if not isinstance(groups, list):
+        raise TypeError("hostgroup.get retornou formato inválido.")
+    group_ids = [
+        str(group["groupid"])
+        for group in groups
+        if isinstance(group, dict) and "groupid" in group
+    ]
+    if not group_ids:
+        raise RuntimeError(
+            f"Grupo de hosts não encontrado no Zabbix: {config.host_group}"
+        )
     result = _json_rpc(
         config.api_url,
         config.token,
         config.timeout,
         "host.get",
-        {"output": ["hostid", "host"], "selectInventory": ["serialno_a", "type_full"]},
+        {
+            "output": ["hostid", "host"],
+            "groupids": group_ids,
+            "selectInventory": ["serialno_a", "type_full"],
+        },
     )
     if not isinstance(result, list):
         raise TypeError("host.get retornou formato inválido.")

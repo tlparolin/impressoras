@@ -143,6 +143,9 @@ corretamente os equipamentos, os consumos, os valores e as inconsistências.
   A aplicação deverá rejeitar identificadores de fuso inválidos.
 - **RF-025:** A comparação do total calculado com o total da fatura deverá ser exata, sem margem percentual de
   tolerância.
+- **RF-026:** A consulta de hosts deverá ficar restrita a um único grupo, cujo nome exato será configurado pela variável
+  `ZABBIX_HOST_GROUP` no `.env`. O sistema deverá resolver o identificador do grupo pela API oficial e falhar
+  explicitamente se o grupo não existir.
 
 ### Apuração dos limites e excedentes
 

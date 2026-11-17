@@ -25,6 +25,7 @@ def sample_environment() -> dict[str, str]:
     return {
         "ZABBIX_API_URL": "https://zabbix.invalid/api_jsonrpc.php",
         "ZABBIX_API_TOKEN": "token-sintetico",
+        "ZABBIX_HOST_GROUP": "Impressoras",
         "ZABBIX_ITEM_KEY_TOTAL_PAGES": "printer.pages.total",
         "ZABBIX_ITEM_KEY_BW_PAGES": "printer.pages.bw",
         "ZABBIX_ITEM_KEY_COLOR_PAGES": "printer.pages.color",
@@ -104,7 +105,11 @@ def _fake_api(
         assert url.endswith("api_jsonrpc.php")
         assert token == "token-sintetico"
         assert timeout == 5
+        if method == "hostgroup.get":
+            assert params["filter"] == {"name": ["Impressoras"]}
+            return [{"groupid": "42"}]
         if method == "host.get":
+            assert params["groupids"] == ["42"]
             return sample_hosts if hosts is None else hosts
         if method == "item.get":
             return [
@@ -123,12 +128,14 @@ def test_validate_configuration_accepts_synthetic_environment() -> None:
     config = reconcile.validate_configuration(sample_environment())
     assert config.rate_pb == Decimal("0.03")
     assert config.timezone.key == "America/Sao_Paulo"
+    assert config.host_group == "Impressoras"
 
 
 @pytest.mark.parametrize(
     ("key", "value", "message"),
     [
         ("ZABBIX_API_URL", "", "ZABBIX_API_URL"),
+        ("ZABBIX_HOST_GROUP", "", "ZABBIX_HOST_GROUP"),
         ("TIMEZONE_APURACAO", "Timezone/Fake", "identificador IANA"),
         ("LIMITE_MENSAL_IMPRESSOES_PB", "abc", "inteiro válido"),
         ("TARIFA_IMPRESSAO_PB", "abc", "valor monetário inválido"),
@@ -293,6 +300,17 @@ def test_run_reconciliation_reports_missing_host_and_history(
     assert all(row["status"] == "PENDENTE" for row in rows[:3])
     assert "não localizado" in rows[0]["pendencias"]
     assert rows[-1]["status"] == "PENDENTE"
+
+
+def test_hosts_rejects_unknown_group(
+    config: reconcile.Configuration, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unknown_group(*_args: object, **_kwargs: object) -> object:
+        return []
+
+    monkeypatch.setattr(reconcile, "_json_rpc", unknown_group)
+    with pytest.raises(RuntimeError, match="Grupo de hosts não encontrado"):
+        reconcile._hosts(config)
 
 
 def test_run_reconciliation_flags_duplicate_serial(
