@@ -7,7 +7,7 @@ import csv
 import os
 import sys
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import InvalidOperation
 from pathlib import Path
 from zoneinfo import ZoneInfoNotFoundError
 
@@ -28,10 +28,6 @@ def _load_dotenv(path: Path = Path(".env")) -> None:
         value = value.strip().strip("\"'")
         if key:
             os.environ.setdefault(key, value)
-
-
-def _money(value: Decimal) -> str:
-    return f"{value:.2f}"
 
 
 def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
@@ -86,12 +82,37 @@ def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
         equipment_rows = [
             row for row in rows if not row.get("tipo", "").startswith("RESUMO")
         ]
-        writer.writerow(equipment_headers)
-        for row in equipment_rows:
-            writer.writerow([row.get(field, "") for field in equipment_fields])
-
-        total = next((row for row in rows if row.get("tipo") == "RESUMO_TOTAL"), {})
         categories = [row for row in rows if row.get("tipo") == "RESUMO_CATEGORIA"]
+        equipment_first_row = 2
+        financial_header_row = len(equipment_rows) + 3
+        pdf_total_row = financial_header_row + 1
+        zabbix_total_row = financial_header_row + 2
+        monthly_header_row = financial_header_row + 4
+        category_rows = {
+            row["categoria"]: monthly_header_row + index + 1
+            for index, row in enumerate(categories)
+        }
+
+        def sum_formula(references: list[str]) -> str:
+            return "=" + "+".join(references) if references else "=0"
+
+        writer.writerow(equipment_headers)
+        equipment_sheet_rows: list[int] = []
+        for index, row in enumerate(equipment_rows):
+            sheet_row = equipment_first_row + index
+            equipment_sheet_rows.append(sheet_row)
+            values = [row.get(field, "") for field in equipment_fields]
+            initial = values[7]
+            final = values[9]
+            category = row.get("categoria", "")
+            production_formula = bool(initial and final and category in category_rows)
+            if production_formula:
+                values[11] = f"=J{sheet_row}-H{sheet_row}"
+                rate_row = category_rows[category]
+                values[13] = f"=L{sheet_row}*$E${rate_row}"
+                values[17] = f"=N{sheet_row}+P{sheet_row}"
+            writer.writerow(values)
+
         writer.writerow([])
         writer.writerow(
             [
@@ -101,23 +122,33 @@ def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
                 "Valor total (variavel + fixo)",
             ]
         )
+        pdf_variable_formula = sum_formula(
+            [f"M{sheet_row}" for sheet_row in equipment_sheet_rows]
+        )
+        pdf_fixed_formula = sum_formula(
+            [f"O{sheet_row}" for sheet_row in equipment_sheet_rows]
+        )
         writer.writerow(
             [
                 "PDF",
-                total.get("valor_variavel_pdf", ""),
-                total.get("valor_fixo_pdf", ""),
-                total.get("valor_total_pdf", ""),
+                pdf_variable_formula,
+                pdf_fixed_formula,
+                f"=B{pdf_total_row}+C{pdf_total_row}",
             ]
+        )
+        zabbix_variable_parts = [
+            f"MIN(B{category_rows[row['categoria']]};C{category_rows[row['categoria']]})*E{category_rows[row['categoria']]}"
+            for row in categories
+        ]
+        fixed_formula = sum_formula(
+            [f"P{sheet_row}" for sheet_row in equipment_sheet_rows]
         )
         writer.writerow(
             [
                 "Zabbix",
-                total.get("valor_variavel_base", ""),
-                total.get("valor_fixo_programado", ""),
-                _money(
-                    Decimal(total.get("valor_variavel_base", "0"))
-                    + Decimal(total.get("valor_fixo_programado", "0"))
-                ),
+                sum_formula(zabbix_variable_parts),
+                fixed_formula,
+                f"=B{zabbix_total_row}+C{zabbix_total_row}",
             ]
         )
 
@@ -134,41 +165,44 @@ def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
             ]
         )
         for row in categories:
+            category = row["categoria"]
+            sheet_row = category_rows[category]
+            production_references = [
+                f"L{equipment_first_row + index}"
+                for index, equipment_row in enumerate(equipment_rows)
+                if equipment_row.get("categoria") == category
+                and equipment_row.get("leitura_inicial_zabbix")
+                and equipment_row.get("leitura_final_zabbix")
+            ]
+            fixed_references = [
+                f"P{equipment_first_row + index}"
+                for index, equipment_row in enumerate(equipment_rows)
+                if equipment_row.get("categoria") == category
+                and equipment_row.get("valor_fixo_programado")
+            ]
             writer.writerow(
                 [
-                    row.get("categoria", ""),
-                    row.get("consumo_total", ""),
+                    category,
+                    sum_formula(production_references),
                     row.get("limite_mensal", ""),
-                    row.get("volume_excedente", ""),
+                    f"=MAX(0;B{sheet_row}-C{sheet_row})",
                     row.get("tarifa", ""),
-                    row.get("valor_excedente", ""),
-                    _money(
-                        Decimal(row.get("valor_total_base", "0"))
-                        + Decimal(row.get("valor_excedente", "0"))
-                    ),
+                    f"=D{sheet_row}*E{sheet_row}",
+                    f"=MIN(B{sheet_row};C{sheet_row})*E{sheet_row}+{sum_formula(fixed_references)[1:]}+F{sheet_row}",
                 ]
             )
         if categories:
-            total_excess = sum(
-                (Decimal(row["valor_excedente"]) for row in categories), Decimal(0)
-            )
-            total_excess_volume = sum(
-                (int(row["volume_excedente"]) for row in categories), 0
-            )
-            total_volume = sum((int(row["consumo_total"]) for row in categories), 0)
-            total_limit = sum((int(row["limite_mensal"]) for row in categories), 0)
-            total_base = sum(
-                (Decimal(row["valor_total_base"]) for row in categories), Decimal(0)
-            )
+            monthly_total_row = monthly_header_row + len(categories) + 1
+            category_sheet_rows = list(category_rows.values())
             writer.writerow(
                 [
                     "TOTAL",
-                    str(total_volume),
-                    str(total_limit),
-                    str(total_excess_volume),
+                    sum_formula([f"B{row}" for row in category_sheet_rows]),
+                    sum_formula([f"C{row}" for row in category_sheet_rows]),
+                    sum_formula([f"D{row}" for row in category_sheet_rows]),
                     "",
-                    _money(total_excess),
-                    _money(total_base + total_excess),
+                    sum_formula([f"F{row}" for row in category_sheet_rows]),
+                    f"=D{zabbix_total_row}+F{monthly_total_row}",
                 ]
             )
 

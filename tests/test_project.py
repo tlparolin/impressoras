@@ -413,6 +413,14 @@ def test_write_csv_creates_three_ordered_tables_and_refuses_overwrite(
                 "setor": "Faculdade",
                 "modelo_pdf": "Modelo A",
                 "numero_serie": "SERIAL1",
+                "categoria": "PB",
+                "leitura_inicial_zabbix": "100",
+                "leitura_final_zabbix": "110",
+                "valor_variavel_pdf": "0.30",
+                "valor_variavel_calculado": "0.30",
+                "valor_fixo_pdf": "147.00",
+                "valor_fixo_programado": "147.00",
+                "valor_total_pdf": "147.30",
                 "valor_total_calculado": "147.30",
                 "pendencias": "",
             },
@@ -472,11 +480,24 @@ def test_write_csv_creates_three_ordered_tables_and_refuses_overwrite(
     assert content[1][0:4] == ["Faculdade", "Modelo A", "", "SERIAL1"]
     assert content[2] == []
     assert content[3][0] == "Origem"
-    assert content[5] == ["Zabbix", "0.45", "147.00", "147.45"]
+    assert content[1][11] == "=J2-H2"
+    assert content[1][13] == "=L2*$E$9"
+    assert content[1][17] == "=N2+P2"
+    assert content[4] == ["PDF", "=M2", "=O2", "=B5+C5"]
+    assert content[5] == [
+        "Zabbix",
+        "=MIN(B9;C9)*E9+MIN(B10;C10)*E10",
+        "=P2",
+        "=B6+C6",
+    ]
     assert content[7][0] == "Categoria"
     assert content[8][0] == "PB"
-    assert content[8][-1] == "147.60"
+    assert content[8][1] == "=L2"
+    assert content[8][3] == "=MAX(0;B9-C9)"
+    assert content[8][5] == "=D9*E9"
+    assert content[8][-1] == "=MIN(B9;C9)*E9+P2+F9"
     assert content[10][0] == "TOTAL"
+    assert content[10][-1] == "=D6+F11"
     with pytest.raises(FileExistsError):
         cli.write_csv(output, [])
 

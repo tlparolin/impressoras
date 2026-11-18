@@ -151,6 +151,10 @@ corretamente os equipamentos, os consumos, os valores e as inconsistências.
   valor a pagar por categoria, com total consolidado. O setor deverá omitir o prefixo “Universidade Estadual Paulista”.
 - **RF-028:** O valor variável do Zabbix apresentado na tabela financeira deverá limitar-se ao volume dentro do limite
   mensal. O valor do excedente será somado separadamente para calcular o total mensal a pagar.
+- **RF-029:** Os campos derivados do relatório CSV deverão ser expressos como fórmulas de planilha, incluindo produção
+  Zabbix, valores variáveis e totais calculados, consumo mensal, volume e valor excedente, e total mensal a pagar. As
+  fórmulas deverão referenciar as leituras, tarifas, limites e valores fixos presentes no próprio CSV para permitir o
+  recálculo após edição no Excel ou LibreOffice.
 
 ### Apuração dos limites e excedentes
 
