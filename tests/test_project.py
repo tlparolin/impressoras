@@ -488,19 +488,23 @@ def test_write_csv_creates_three_ordered_tables_and_refuses_overwrite(
     assert content[4] == ["PDF", "=M2", "=O2", "=B5+C5"]
     assert content[5] == [
         "Zabbix",
-        "=MIN(B9;C9)*E9+MIN(B10;C10)*E10",
+        "=((B9+C9-ABS(B9-C9))/2)*E9+((B10+C10-ABS(B10-C10))/2)*E10",
         "=P2",
         "=B6+C6",
     ]
     assert content[7][0] == "Categoria"
     assert content[8][0] == "PB"
     assert content[8][1] == "=L2"
-    assert content[8][3] == "=MAX(0;B9-C9)"
+    assert content[8][3] == "=(B9-C9+ABS(B9-C9))/2"
     assert content[8][4] == "0,03"
     assert content[8][5] == "=D9*E9"
-    assert content[8][-1] == "=MIN(B9;C9)*E9+P2+F9"
+    assert content[8][-1] == "=((B9+C9-ABS(B9-C9))/2)*E9+P2+F9"
     assert content[10][0] == "TOTAL"
     assert content[10][-1] == "=D6+F11"
+    raw_csv = output.read_text(encoding="utf-8-sig")
+    assert '"=MIN(' not in raw_csv
+    assert '"=MAX(' not in raw_csv
+    assert "'=((B9" not in raw_csv
     with pytest.raises(FileExistsError):
         cli.write_csv(output, [])
 

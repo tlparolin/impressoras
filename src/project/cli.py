@@ -146,7 +146,7 @@ def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
             ]
         )
         zabbix_variable_parts = [
-            f"MIN(B{category_rows[row['categoria']]};C{category_rows[row['categoria']]})*E{category_rows[row['categoria']]}"
+            f"((B{category_rows[row['categoria']]}+C{category_rows[row['categoria']]}-ABS(B{category_rows[row['categoria']]}-C{category_rows[row['categoria']]}))/2)*E{category_rows[row['categoria']]}"
             for row in categories
         ]
         fixed_formula = sum_formula(
@@ -194,10 +194,10 @@ def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
                     category,
                     sum_formula(production_references),
                     row.get("limite_mensal", ""),
-                    f"=MAX(0;B{sheet_row}-C{sheet_row})",
+                    f"=(B{sheet_row}-C{sheet_row}+ABS(B{sheet_row}-C{sheet_row}))/2",
                     row.get("tarifa", "").replace(".", ","),
                     f"=D{sheet_row}*E{sheet_row}",
-                    f"=MIN(B{sheet_row};C{sheet_row})*E{sheet_row}+{sum_formula(fixed_references)[1:]}+F{sheet_row}",
+                    f"=((B{sheet_row}+C{sheet_row}-ABS(B{sheet_row}-C{sheet_row}))/2)*E{sheet_row}+{sum_formula(fixed_references)[1:]}+F{sheet_row}",
                 ]
             )
         if categories:
