@@ -155,6 +155,8 @@ corretamente os equipamentos, os consumos, os valores e as inconsistências.
   Zabbix, valores variáveis e totais calculados, consumo mensal, volume e valor excedente, e total mensal a pagar. As
   fórmulas deverão referenciar as leituras, tarifas, limites e valores fixos presentes no próprio CSV para permitir o
   recálculo após edição no Excel ou LibreOffice.
+- **RF-030:** O CSV deverá usar ponto e vírgula como delimitador de colunas e vírgula como separador decimal para valores
+  numéricos, preservando as fórmulas de planilha.
 
 ### Apuração dos limites e excedentes
 

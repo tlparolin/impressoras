@@ -455,7 +455,7 @@ def test_write_csv_creates_three_ordered_tables_and_refuses_overwrite(
         ],
     )
     with output.open(encoding="utf-8-sig", newline="") as source:
-        content = list(csv.reader(source))
+        content = list(csv.reader(source, delimiter=";"))
     assert content[0] == [
         "Setor",
         "Modelo pdf",
@@ -481,7 +481,9 @@ def test_write_csv_creates_three_ordered_tables_and_refuses_overwrite(
     assert content[2] == []
     assert content[3][0] == "Origem"
     assert content[1][11] == "=J2-H2"
+    assert content[1][12] == "0,30"
     assert content[1][13] == "=L2*$E$9"
+    assert content[1][14:17] == ["147,00", "147,00", "147,30"]
     assert content[1][17] == "=N2+P2"
     assert content[4] == ["PDF", "=M2", "=O2", "=B5+C5"]
     assert content[5] == [
@@ -494,6 +496,7 @@ def test_write_csv_creates_three_ordered_tables_and_refuses_overwrite(
     assert content[8][0] == "PB"
     assert content[8][1] == "=L2"
     assert content[8][3] == "=MAX(0;B9-C9)"
+    assert content[8][4] == "0,03"
     assert content[8][5] == "=D9*E9"
     assert content[8][-1] == "=MIN(B9;C9)*E9+P2+F9"
     assert content[10][0] == "TOTAL"

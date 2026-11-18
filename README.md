@@ -85,8 +85,8 @@ mostra consumo, limite, excedente, tarifa e total a pagar para PB, colorido e to
 Zabbix na segunda tabela consideram o consumo até o limite; o excedente é somado na terceira tabela. Os campos
 calculados são gravados como fórmulas, incluindo produção e valores por equipamento, totais financeiros, consumo mensal,
 excedentes e total a pagar. Ao abrir ou importar o CSV no Excel ou LibreOffice, as fórmulas podem ser recalculadas quando
-as leituras, tarifas ou limites forem alterados. Os campos monetários usam ponto decimal e o arquivo usa codificação
-UTF-8 com BOM para abrir corretamente em planilhas comuns.
+as leituras, tarifas ou limites forem alterados. O CSV usa ponto e vírgula para separar colunas e vírgula como separador
+decimal, facilitando a abertura em planilhas configuradas para português. O arquivo usa codificação UTF-8 com BOM.
 
 O programa interpreta o leiaute tabular conhecido do demonstrativo, consulta hosts e históricos pela API oficial somente
 de leitura do Zabbix e mantém os dados em memória. Compara a produção por equipamento e calcula os totais globais PB e

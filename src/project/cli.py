@@ -36,7 +36,7 @@ def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
         raise FileExistsError(f"O arquivo de saída já existe: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x", encoding="utf-8-sig", newline="") as output:
-        writer = csv.writer(output)
+        writer = csv.writer(output, delimiter=";")
         equipment_headers = [
             "Setor",
             "Modelo pdf",
@@ -98,10 +98,19 @@ def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
 
         writer.writerow(equipment_headers)
         equipment_sheet_rows: list[int] = []
+        monetary_fields = {
+            "valor_variavel_pdf",
+            "valor_fixo_pdf",
+            "valor_fixo_programado",
+            "valor_total_pdf",
+        }
         for index, row in enumerate(equipment_rows):
             sheet_row = equipment_first_row + index
             equipment_sheet_rows.append(sheet_row)
             values = [row.get(field, "") for field in equipment_fields]
+            for field_index, field in enumerate(equipment_fields):
+                if field in monetary_fields:
+                    values[field_index] = values[field_index].replace(".", ",")
             initial = values[7]
             final = values[9]
             category = row.get("categoria", "")
@@ -186,7 +195,7 @@ def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
                     sum_formula(production_references),
                     row.get("limite_mensal", ""),
                     f"=MAX(0;B{sheet_row}-C{sheet_row})",
-                    row.get("tarifa", ""),
+                    row.get("tarifa", "").replace(".", ","),
                     f"=D{sheet_row}*E{sheet_row}",
                     f"=MIN(B{sheet_row};C{sheet_row})*E{sheet_row}+{sum_formula(fixed_references)[1:]}+F{sheet_row}",
                 ]
