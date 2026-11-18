@@ -35,21 +35,142 @@ def _money(value: Decimal) -> str:
 
 
 def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
-    """Grava o relatório CSV sem sobrescrever um arquivo existente."""
+    """Grava as tabelas de equipamentos, valores e limites sem sobrescrever."""
     if path.exists():
         raise FileExistsError(f"O arquivo de saída já existe: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    fieldnames: list[str] = []
-    for row in rows:
-        for key in row:
-            if key not in fieldnames:
-                fieldnames.append(key)
-    if not fieldnames:
-        fieldnames = ["tipo", "status", "pendencias"]
     with path.open("x", encoding="utf-8-sig", newline="") as output:
-        writer = csv.DictWriter(output, fieldnames=fieldnames, extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(rows)
+        writer = csv.writer(output)
+        equipment_headers = [
+            "Setor",
+            "Modelo pdf",
+            "Modelo zabbix",
+            "Numero de série",
+            "Leitura inicial pdf",
+            "Leitura final pdf",
+            "Produção pdf",
+            "Leitura inicial zabbix",
+            "Horario inicial zabbix",
+            "Leitura final zabbix",
+            "Horario final zabbix",
+            "Produção zabbix",
+            "Valor variavel pdf",
+            "Valor variavel calculado",
+            "Valor fixo pdf",
+            "Valor fixo programado",
+            "Valor total pdf",
+            "Valor total calculado",
+            "Pendencias",
+        ]
+        equipment_fields = [
+            "setor",
+            "modelo_pdf",
+            "modelo_zabbix",
+            "numero_serie",
+            "leitura_inicial_pdf",
+            "leitura_final_pdf",
+            "producao_pdf",
+            "leitura_inicial_zabbix",
+            "horario_inicial_zabbix",
+            "leitura_final_zabbix",
+            "horario_final_zabbix",
+            "producao_zabbix",
+            "valor_variavel_pdf",
+            "valor_variavel_calculado",
+            "valor_fixo_pdf",
+            "valor_fixo_programado",
+            "valor_total_pdf",
+            "valor_total_calculado",
+            "pendencias",
+        ]
+        equipment_rows = [
+            row for row in rows if not row.get("tipo", "").startswith("RESUMO")
+        ]
+        writer.writerow(equipment_headers)
+        for row in equipment_rows:
+            writer.writerow([row.get(field, "") for field in equipment_fields])
+
+        total = next((row for row in rows if row.get("tipo") == "RESUMO_TOTAL"), {})
+        categories = [row for row in rows if row.get("tipo") == "RESUMO_CATEGORIA"]
+        writer.writerow([])
+        writer.writerow(
+            [
+                "Origem",
+                "Valor variavel total",
+                "Valor fixo total",
+                "Valor total (variavel + fixo)",
+            ]
+        )
+        writer.writerow(
+            [
+                "PDF",
+                total.get("valor_variavel_pdf", ""),
+                total.get("valor_fixo_pdf", ""),
+                total.get("valor_total_pdf", ""),
+            ]
+        )
+        writer.writerow(
+            [
+                "Zabbix",
+                total.get("valor_variavel_base", ""),
+                total.get("valor_fixo_programado", ""),
+                _money(
+                    Decimal(total.get("valor_variavel_base", "0"))
+                    + Decimal(total.get("valor_fixo_programado", "0"))
+                ),
+            ]
+        )
+
+        writer.writerow([])
+        writer.writerow(
+            [
+                "Categoria",
+                "Consumo total do mês",
+                "Limite mensal de contrato",
+                "Volume excedente",
+                "Tarifa",
+                "Valor total do excedente",
+                "Valor total do mês a pagar",
+            ]
+        )
+        for row in categories:
+            writer.writerow(
+                [
+                    row.get("categoria", ""),
+                    row.get("consumo_total", ""),
+                    row.get("limite_mensal", ""),
+                    row.get("volume_excedente", ""),
+                    row.get("tarifa", ""),
+                    row.get("valor_excedente", ""),
+                    _money(
+                        Decimal(row.get("valor_total_base", "0"))
+                        + Decimal(row.get("valor_excedente", "0"))
+                    ),
+                ]
+            )
+        if categories:
+            total_excess = sum(
+                (Decimal(row["valor_excedente"]) for row in categories), Decimal(0)
+            )
+            total_excess_volume = sum(
+                (int(row["volume_excedente"]) for row in categories), 0
+            )
+            total_volume = sum((int(row["consumo_total"]) for row in categories), 0)
+            total_limit = sum((int(row["limite_mensal"]) for row in categories), 0)
+            total_base = sum(
+                (Decimal(row["valor_total_base"]) for row in categories), Decimal(0)
+            )
+            writer.writerow(
+                [
+                    "TOTAL",
+                    str(total_volume),
+                    str(total_limit),
+                    str(total_excess_volume),
+                    "",
+                    _money(total_excess),
+                    _money(total_base + total_excess),
+                ]
+            )
 
 
 def build_parser() -> argparse.ArgumentParser:

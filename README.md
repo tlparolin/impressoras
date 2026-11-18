@@ -18,7 +18,8 @@ coletadas no Zabbix, auditando o consumo das impressoras. O fluxo de execução 
    seguindo as regras da especificação funcional.
 1. **Auditoria e Comparação:** Confronta os valores cobrados no PDF com os dados do Zabbix, apontando ausências,
    pendências, anomalias e divergências sem alterar ou descartar nenhum registro.
-1. **Resultado:** Gera um único arquivo CSV com conferência por equipamento, totais globais por categoria e pendências.
+1. **Resultado:** Gera um CSV com três tabelas sequenciais: conferência por equipamento, totais financeiros do PDF e do
+   Zabbix, e apuração mensal por categoria (PB e colorida), incluindo excedentes e total a pagar.
 
 ## Pré-Requisitos para Instalação
 
@@ -77,9 +78,12 @@ Exemplo de execução:
 uv run python -m project --period 10-2026 --pdf data/Demonstrativo.pdf --output outputs/conferencia-10-2026.csv
 ```
 
-O arquivo CSV é salvo em disco e não sobrescreve um arquivo existente. Ele contém linhas de equipamento, resumo por
-categoria, resumo do total e eventuais pendências. Os campos monetários usam ponto decimal e o arquivo usa codificação
-UTF-8 com BOM para abrir corretamente em planilhas comuns.
+O arquivo CSV é salvo em disco e não sobrescreve um arquivo existente. Ele contém três tabelas separadas por linhas em
+branco. A primeira apresenta os campos do equipamento na ordem documentada, removendo do setor o prefixo
+“Universidade Estadual Paulista”. A segunda compara os totais variáveis, fixos e gerais do PDF e do Zabbix. A terceira
+mostra consumo, limite, excedente, tarifa e total a pagar para PB, colorido e total consolidado. Os valores variáveis do
+Zabbix na segunda tabela consideram o consumo até o limite; o excedente é somado na terceira tabela. Os campos
+monetários usam ponto decimal e o arquivo usa codificação UTF-8 com BOM para abrir corretamente em planilhas comuns.
 
 O programa interpreta o leiaute tabular conhecido do demonstrativo, consulta hosts e históricos pela API oficial somente
 de leitura do Zabbix e mantém os dados em memória. Compara a produção por equipamento e calcula os totais globais PB e

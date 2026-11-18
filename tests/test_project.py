@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import io
 import json
 import os
@@ -237,6 +238,21 @@ def test_extract_invoice_reads_rows_and_keeps_unparsed_equipment(
     assert pending[0].startswith("Linha sem categoria PB/COLOR")
 
 
+def test_normalize_department_removes_university_prefix() -> None:
+    assert (
+        reconcile._normalize_department(
+            "UNIVERSIDADE ESTADUAL PAULISTA JULIO DE MESQUITA - Faculdade de Engenharia"
+        )
+        == "Faculdade de Engenharia"
+    )
+    assert (
+        reconcile._normalize_department(
+            "Universidade Estadual Paulista - Faculdade de Engenharia"
+        )
+        == "Universidade Estadual Paulista - Faculdade de Engenharia"
+    )
+
+
 def test_extract_invoice_rejects_missing_and_empty_pdf(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -287,6 +303,7 @@ def test_run_reconciliation_compares_pdf_to_zabbix_and_summarizes(
     assert summaries[0]["volume_dentro_limite"] == "15"
     assert summaries[0]["volume_excedente"] == "5"
     assert summaries[-1]["valor_total_calculado"] == "239.60"
+    assert summaries[-1]["valor_variavel_base"] == "1.95"
 
 
 def test_run_reconciliation_reports_missing_host_and_history(
@@ -373,18 +390,82 @@ def test_run_reconciliation_marks_negative_counter_and_host_without_serial(
     assert any("ausente no faturamento" in row["pendencias"] for row in rows)
 
 
-def test_write_csv_creates_file_and_refuses_overwrite(tmp_path: Path) -> None:
+def test_write_csv_creates_three_ordered_tables_and_refuses_overwrite(
+    tmp_path: Path,
+) -> None:
     output = tmp_path / "nested" / "report.csv"
     cli.write_csv(
         output,
         [
-            {"tipo": "EQUIPAMENTO", "status": "OK"},
-            {"tipo": "RESUMO", "status": "OK", "total": "10.00"},
+            {
+                "tipo": "EQUIPAMENTO",
+                "setor": "Faculdade",
+                "modelo_pdf": "Modelo A",
+                "numero_serie": "SERIAL1",
+                "valor_total_calculado": "147.30",
+                "pendencias": "",
+            },
+            {
+                "tipo": "RESUMO_CATEGORIA",
+                "categoria": "PB",
+                "consumo_total": "20",
+                "limite_mensal": "15",
+                "volume_excedente": "5",
+                "tarifa": "0.03",
+                "valor_excedente": "0.15",
+                "valor_total_base": "147.45",
+            },
+            {
+                "tipo": "RESUMO_CATEGORIA",
+                "categoria": "COLOR",
+                "consumo_total": "0",
+                "limite_mensal": "10",
+                "volume_excedente": "0",
+                "tarifa": "0.15",
+                "valor_excedente": "0.00",
+                "valor_total_base": "0.00",
+            },
+            {
+                "tipo": "RESUMO_TOTAL",
+                "valor_variavel_pdf": "0.30",
+                "valor_fixo_pdf": "147.00",
+                "valor_total_pdf": "147.30",
+                "valor_variavel_base": "0.45",
+                "valor_fixo_programado": "147.00",
+            },
         ],
     )
-    content = output.read_text(encoding="utf-8-sig")
-    assert content.startswith("tipo,status,total")
-    assert "RESUMO,OK,10.00" in content
+    with output.open(encoding="utf-8-sig", newline="") as source:
+        content = list(csv.reader(source))
+    assert content[0] == [
+        "Setor",
+        "Modelo pdf",
+        "Modelo zabbix",
+        "Numero de série",
+        "Leitura inicial pdf",
+        "Leitura final pdf",
+        "Produção pdf",
+        "Leitura inicial zabbix",
+        "Horario inicial zabbix",
+        "Leitura final zabbix",
+        "Horario final zabbix",
+        "Produção zabbix",
+        "Valor variavel pdf",
+        "Valor variavel calculado",
+        "Valor fixo pdf",
+        "Valor fixo programado",
+        "Valor total pdf",
+        "Valor total calculado",
+        "Pendencias",
+    ]
+    assert content[1][0:4] == ["Faculdade", "Modelo A", "", "SERIAL1"]
+    assert content[2] == []
+    assert content[3][0] == "Origem"
+    assert content[5] == ["Zabbix", "0.45", "147.00", "147.45"]
+    assert content[7][0] == "Categoria"
+    assert content[8][0] == "PB"
+    assert content[8][-1] == "147.60"
+    assert content[10][0] == "TOTAL"
     with pytest.raises(FileExistsError):
         cli.write_csv(output, [])
 

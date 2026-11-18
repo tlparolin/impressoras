@@ -146,6 +146,11 @@ corretamente os equipamentos, os consumos, os valores e as inconsistências.
 - **RF-026:** A consulta de hosts deverá ficar restrita a um único grupo, cujo nome exato será configurado pela variável
   `ZABBIX_HOST_GROUP` no `.env`. O sistema deverá resolver o identificador do grupo pela API oficial e falhar
   explicitamente se o grupo não existir.
+- **RF-027:** O CSV deverá apresentar três tabelas sequenciais separadas por linhas em branco: dados por equipamento na
+  ordem definida no README; totais variáveis, fixos e gerais do PDF e do Zabbix; e consumo, limite, excedente, tarifa e
+  valor a pagar por categoria, com total consolidado. O setor deverá omitir o prefixo “Universidade Estadual Paulista”.
+- **RF-028:** O valor variável do Zabbix apresentado na tabela financeira deverá limitar-se ao volume dentro do limite
+  mensal. O valor do excedente será somado separadamente para calcular o total mensal a pagar.
 
 ### Apuração dos limites e excedentes
 

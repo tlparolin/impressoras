@@ -368,6 +368,16 @@ def _normalize_serial(value: str) -> str:
     return re.sub(r"\s+", "", value).upper()
 
 
+def _normalize_department(value: str) -> str:
+    """Remove do setor o nome institucional completo quando presente."""
+    return re.sub(
+        r"^\s*universidade estadual paulista\s+julio\s+de\s+mesquita\b\s*[-–—:|]*\s*",
+        "",
+        value,
+        flags=re.IGNORECASE,
+    ).strip()
+
+
 def _reconcile_line(
     line: InvoiceLine,
     host: dict[str, Any] | None,
@@ -429,7 +439,7 @@ def _reconcile_line(
         "modelo_zabbix": str(host.get("inventory", {}).get("type_full", ""))
         if host
         else "",
-        "setor": line.department,
+        "setor": _normalize_department(line.department),
         "categoria": line.category,
         "contador_zabbix": category_key,
         "leitura_inicial_pdf": str(line.initial),
@@ -445,7 +455,14 @@ def _reconcile_line(
         if calculated_variable is not None
         else "",
         "valor_fixo_pdf": _money(line.fixed),
+        "valor_fixo_programado": _money(
+            config.fixed_color if line.category == "COLOR" else config.fixed_pb
+        ),
         "valor_total_pdf": _money(line.total),
+        "valor_total_calculado": _money(
+            (calculated_variable or Decimal(0))
+            + (config.fixed_color if line.category == "COLOR" else config.fixed_pb)
+        ),
         "pendencias": " | ".join(issues),
     }
 
@@ -568,6 +585,7 @@ def _summary_rows(
     variable_invoice = sum((line.variable for line in invoice), Decimal(0))
     fixed_invoice = sum((line.fixed for line in invoice), Decimal(0))
     computed_total = Decimal(0)
+    fixed_by_category = {"PB": Decimal(0), "COLOR": Decimal(0)}
     for category, rate, limit in (
         ("PB", config.rate_pb, config.limit_pb),
         ("COLOR", config.rate_color, config.limit_color),
@@ -595,6 +613,10 @@ def _summary_rows(
                 "tarifa": _money(rate),
                 "valor_dentro_limite": _money(Decimal(within) * rate),
                 "valor_excedente": _money(Decimal(excess) * rate),
+                "valor_fixo_programado": _money(fixed_by_category[category]),
+                "valor_total_base": _money(
+                    Decimal(within) * rate + fixed_by_category[category]
+                ),
             }
         )
     expected_fixed = Decimal(0)
@@ -613,6 +635,16 @@ def _summary_rows(
             else "PB"
         )
         expected_fixed += config.fixed_color if category == "COLOR" else config.fixed_pb
+        fixed_by_category[category] += (
+            config.fixed_color if category == "COLOR" else config.fixed_pb
+        )
+    for summary in summaries:
+        if summary["tipo"] == "RESUMO_CATEGORIA":
+            category = summary["categoria"]
+            summary["valor_fixo_programado"] = _money(fixed_by_category[category])
+            summary["valor_total_base"] = _money(
+                Decimal(summary["valor_dentro_limite"]) + fixed_by_category[category]
+            )
     computed_total += expected_fixed
     unresolved = any(row.get("status") == "PENDENTE" for row in equipment_rows)
     summaries.append(
@@ -627,6 +659,14 @@ def _summary_rows(
             "valor_fixo_pdf": _money(fixed_invoice),
             "valor_total_pdf": _money(total_invoice),
             "valor_total_calculado": _money(computed_total),
+            "valor_variavel_base": _money(
+                sum(
+                    Decimal(summary["valor_dentro_limite"])
+                    for summary in summaries
+                    if summary["tipo"] == "RESUMO_CATEGORIA"
+                )
+            ),
+            "valor_fixo_programado": _money(expected_fixed),
             "diferenca": _money(total_invoice - computed_total),
             "pendencias": (
                 "Total calculado parcialmente; há equipamento pendente"
