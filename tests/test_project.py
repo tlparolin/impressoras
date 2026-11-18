@@ -299,11 +299,22 @@ def test_run_reconciliation_compares_pdf_to_zabbix_and_summarizes(
         "CONFERIDO",
         "CONFERIDO",
     ]
+    assert [row["valor_fixo_programado"] for row in equipment] == [
+        "147.00",
+        "",
+        "89.00",
+    ]
+    assert [row["valor_total_calculado"] for row in equipment] == [
+        "147.30",
+        "0.30",
+        "92.00",
+    ]
     assert equipment[0]["horario_inicial_zabbix"].startswith("2026-10-01")
     assert summaries[0]["volume_dentro_limite"] == "15"
     assert summaries[0]["volume_excedente"] == "5"
     assert summaries[-1]["valor_total_calculado"] == "239.60"
     assert summaries[-1]["valor_variavel_base"] == "1.95"
+    assert summaries[-1]["valor_fixo_programado"] == "236.00"
 
 
 def test_run_reconciliation_reports_missing_host_and_history(

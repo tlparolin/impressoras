@@ -494,6 +494,7 @@ def run_reconciliation(
         device_categories[_normalize_serial(line.serial)].add(line.category)
 
     item_cache: dict[str, dict[str, str]] = {}
+    fixed_charge_serials: set[str] = set()
     begin, end = _period_epoch(month, year, config.timezone)
     rows: list[dict[str, str]] = []
     for line in invoice:
@@ -522,6 +523,22 @@ def run_reconciliation(
             begin,
             end,
             "COLOR" in device_categories[serial] and line.category == "PB",
+        )
+        fixed_category = "COLOR" if "COLOR" in device_categories[serial] else "PB"
+        fixed_amount: Decimal | None = None
+        if serial not in fixed_charge_serials and line.category == fixed_category:
+            fixed_amount = (
+                config.fixed_color if fixed_category == "COLOR" else config.fixed_pb
+            )
+            fixed_charge_serials.add(serial)
+        result["valor_fixo_programado"] = (
+            _money(fixed_amount) if fixed_amount is not None else ""
+        )
+        calculated_variable = result["valor_variavel_calculado"]
+        result["valor_total_calculado"] = (
+            _money(Decimal(calculated_variable) + (fixed_amount or Decimal(0)))
+            if calculated_variable
+            else ""
         )
         if duplicate_note:
             result["pendencias"] = " | ".join(
