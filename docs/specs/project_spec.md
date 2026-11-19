@@ -2,7 +2,7 @@
 
 **Branch da funcionalidade:** `master`\
 **Criada em:** 2026-11-12\
-**Status:** Rascunho\
+**Status:** Finalizada\
 **Entrada:** Automatizar a conferência mensal do faturamento de um contrato de outsourcing de impressão, comparando os
 dados do relatório em PDF com os históricos das impressoras registrados no Zabbix.
 
