@@ -18,8 +18,8 @@ coletadas no Zabbix, auditando o consumo das impressoras. O fluxo de execução 
    seguindo as regras da especificação funcional.
 1. **Auditoria e Comparação:** Confronta os valores cobrados no PDF com os dados do Zabbix, apontando ausências,
    pendências, anomalias e divergências sem alterar ou descartar nenhum registro.
-1. **Resultado:** Gera um CSV com três tabelas sequenciais: conferência por equipamento, totais financeiros do PDF e do
-   Zabbix, e apuração mensal por categoria (PB e colorida), incluindo excedentes e total a pagar.
+1. **Resultado:** Gera um CSV de medição com leituras, produção, custos, valores variáveis, valores fixos, totais por
+   equipamento e os totais finais da Empresa e da DTI.
 
 ## Pré-Requisitos para Instalação
 
@@ -84,8 +84,8 @@ uv run python -m project --period 10-2026 --demo --output outputs/conferencia-de
 
 Essa opção usa `data/demonstrativo_sample.txt` e `data/zabbix_hosts_sample.json`, com tarifas e históricos simulados em
 memória. O programa percorre as mesmas regras de reconciliação e o mesmo gerador CSV da execução normal; o resultado
-ilustra equipamentos conferidos, fórmulas, totais, limites e excedentes. Os dados são fictícios e não representam uma
-fatura ou medições reais. Escolha um nome de saída que ainda não exista, pois arquivos existentes não são sobrescritos.
+ilustra equipamentos conferidos, fórmulas, custos e totais. Os dados são fictícios e não representam uma
+fatura ou medições reais.
 
 Exemplo de execução:
 
@@ -93,15 +93,15 @@ Exemplo de execução:
 uv run python -m project --period 10-2026 --pdf data/Demonstrativo.pdf --output outputs/conferencia-10-2026.csv
 ```
 
-O arquivo CSV é salvo em disco e não sobrescreve um arquivo existente. Ele contém três tabelas separadas por linhas em
-branco. A primeira apresenta os campos do equipamento na ordem documentada, removendo do setor o prefixo
-“Universidade Estadual Paulista”. A segunda compara os totais variáveis, fixos e gerais do PDF e do Zabbix. A terceira
-mostra consumo, limite, excedente, tarifa e total a pagar para PB, colorido e total consolidado. Os valores variáveis do
-Zabbix na segunda tabela consideram o consumo até o limite; o excedente é somado na terceira tabela. Os campos
-calculados são gravados como fórmulas, incluindo produção e valores por equipamento, totais financeiros, consumo mensal,
-excedentes e total a pagar. Ao abrir ou importar o CSV no Excel ou LibreOffice, as fórmulas podem ser recalculadas quando
-as leituras, tarifas ou limites forem alterados. O CSV usa ponto e vírgula para separar colunas e vírgula como separador
-decimal, facilitando a abertura em planilhas configuradas para português. O arquivo usa codificação UTF-8 com BOM.
+O arquivo CSV é salvo em disco e não sobrescreve um arquivo existente. Ele contém uma tabela com título, cabeçalhos
+agrupados e uma linha para cada equipamento. As datas das leituras Empresa e DTI no cabeçalho mostram o primeiro e o
+último dia do mês informado em `--period`. A produção de cada origem é calculada pela diferença entre suas leituras
+final e inicial. O custo de cópia vem de `TARIFA_IMPRESSAO_PB` ou `TARIFA_IMPRESSAO_COLOR`, conforme a categoria do
+equipamento. Os valores variáveis são a produção de cada origem multiplicada por esse custo. O valor fixo vem de
+`TARIFA_FIXA_EQUIPAMENTO_PB` ou `TARIFA_FIXA_EQUIPAMENTO_COLOR` e é contabilizado uma vez por equipamento. O valor total
+de cada origem soma o seu valor variável e fixo; a última linha apresenta os totais das colunas Valor Total para Empresa
+e DTI. Os campos calculados são fórmulas e podem ser recalculados após alterar as leituras ou tarifas. O CSV usa ponto e
+vírgula como separador de colunas, vírgula como separador decimal e codificação UTF-8 com BOM.
 
 Ao importar o CSV no LibreOffice Calc ou no Excel, selecione `;` como separador de colunas e mantenha as células com
 fórmulas no tipo **Padrão/Geral** (não importe essas colunas como texto). Fórmulas são os campos cujo conteúdo começa
@@ -110,10 +110,8 @@ exibir a expressão como texto. No Calc, confira a opção **Detectar números e
 no Excel, escolha formato de coluna **Geral** no assistente de importação.
 
 O programa interpreta o leiaute tabular conhecido do demonstrativo, consulta hosts e históricos pela API oficial somente
-de leitura do Zabbix e mantém os dados em memória. Compara a produção por equipamento e calcula os totais globais PB e
-colorido, aplicando o limite mensal à soma de todas as impressoras. O excedente é compartilhado e usa a mesma tarifa por
-página. A comparação do total calculado com o total da fatura é exata. Linhas ambíguas e históricos incompletos são
-sinalizados como pendência. O CSV inclui contadores, horários, valores e totais para conferência. Arquivos de saída
+de leitura do Zabbix e mantém os dados em memória. Compara a produção por equipamento, usando o número de série para
+relacionar Empresa e DTI. Linhas ambíguas e históricos incompletos são sinalizados como pendência. Arquivos de saída
 existentes não são sobrescritos.
 
 ## Testes e qualidade

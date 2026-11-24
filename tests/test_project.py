@@ -401,112 +401,125 @@ def test_run_reconciliation_marks_negative_counter_and_host_without_serial(
     assert any("ausente no faturamento" in row["pendencias"] for row in rows)
 
 
-def test_write_csv_creates_three_ordered_tables_and_refuses_overwrite(
+def test_write_csv_matches_measurement_layout_and_refuses_overwrite(
     tmp_path: Path,
 ) -> None:
     output = tmp_path / "nested" / "report.csv"
-    cli.write_csv(
-        output,
-        [
-            {
-                "tipo": "EQUIPAMENTO",
-                "setor": "Faculdade",
-                "modelo_pdf": "Modelo A",
-                "numero_serie": "SERIAL1",
-                "categoria": "PB",
-                "leitura_inicial_zabbix": "100",
-                "leitura_final_zabbix": "110",
-                "valor_variavel_pdf": "0.30",
-                "valor_variavel_calculado": "0.30",
-                "valor_fixo_pdf": "147.00",
-                "valor_fixo_programado": "147.00",
-                "valor_total_pdf": "147.30",
-                "valor_total_calculado": "147.30",
-                "pendencias": "",
-            },
-            {
-                "tipo": "RESUMO_CATEGORIA",
-                "categoria": "PB",
-                "consumo_total": "20",
-                "limite_mensal": "15",
-                "volume_excedente": "5",
-                "tarifa": "0.03",
-                "valor_excedente": "0.15",
-                "valor_total_base": "147.45",
-            },
-            {
-                "tipo": "RESUMO_CATEGORIA",
-                "categoria": "COLOR",
-                "consumo_total": "0",
-                "limite_mensal": "10",
-                "volume_excedente": "0",
-                "tarifa": "0.15",
-                "valor_excedente": "0.00",
-                "valor_total_base": "0.00",
-            },
-            {
-                "tipo": "RESUMO_TOTAL",
-                "valor_variavel_pdf": "0.30",
-                "valor_fixo_pdf": "147.00",
-                "valor_total_pdf": "147.30",
-                "valor_variavel_base": "0.45",
-                "valor_fixo_programado": "147.00",
-            },
-        ],
-    )
+    equipment = [
+        {
+            "tipo": "EQUIPAMENTO",
+            "setor": "Setor 1",
+            "modelo_pdf": "M428FDW",
+            "modelo_zabbix": "M428FDW",
+            "numero_serie": "TESTE123",
+            "categoria": "PB",
+            "leitura_inicial_pdf": "100",
+            "leitura_final_pdf": "110",
+            "leitura_inicial_zabbix": "100",
+            "leitura_final_zabbix": "110",
+            "valor_fixo_programado": "147.00",
+            "pendencias": "",
+        },
+        {
+            "tipo": "EQUIPAMENTO",
+            "setor": "Setor 2",
+            "modelo_pdf": "E57540DN",
+            "modelo_zabbix": "E57540DN",
+            "numero_serie": "TESTECLR",
+            "categoria": "PB",
+            "leitura_inicial_pdf": "1000",
+            "leitura_final_pdf": "1010",
+            "leitura_inicial_zabbix": "1000",
+            "leitura_final_zabbix": "1010",
+            "pendencias": "",
+        },
+        {
+            "tipo": "EQUIPAMENTO",
+            "setor": "Setor 2",
+            "modelo_pdf": "E57540DN",
+            "modelo_zabbix": "E57540DN",
+            "numero_serie": "TESTECLR",
+            "categoria": "COLOR",
+            "leitura_inicial_pdf": "500",
+            "leitura_final_pdf": "520",
+            "leitura_inicial_zabbix": "500",
+            "leitura_final_zabbix": "520",
+            "valor_fixo_programado": "89.00",
+            "pendencias": "",
+        },
+        {"tipo": "RESUMO_CATEGORIA", "categoria": "PB", "tarifa": "0.03"},
+        {"tipo": "RESUMO_CATEGORIA", "categoria": "COLOR", "tarifa": "0.15"},
+    ]
+    cli.write_csv(output, equipment, 10, 2026)
     with output.open(encoding="utf-8-sig", newline="") as source:
         content = list(csv.reader(source, delimiter=";"))
-    assert content[0] == [
+
+    assert content[0][0] == "Medição do Contrato de Outsourcing de Impressão"
+    assert content[2][4:18] == [
+        "Empresa",
+        "",
+        "",
+        "DTI",
+        "",
+        "",
+        "Custo de Cópia",
+        "Valor Variável",
+        "",
+        "Valor Fixo",
+        "",
+        "Valor Total",
+        "",
+        "Pendências",
+    ]
+    assert content[3] == [
         "Setor",
-        "Modelo pdf",
-        "Modelo zabbix",
+        "Modelo",
+        "Modelo DTI",
         "Numero de série",
-        "Leitura inicial pdf",
-        "Leitura final pdf",
-        "Produção pdf",
-        "Leitura inicial zabbix",
-        "Horario inicial zabbix",
-        "Leitura final zabbix",
-        "Horario final zabbix",
-        "Produção zabbix",
-        "Valor variavel pdf",
-        "Valor variavel calculado",
-        "Valor fixo pdf",
-        "Valor fixo programado",
-        "Valor total pdf",
-        "Valor total calculado",
+        "01/10/26",
+        "31/10/26",
+        "Produção",
+        "01/10/26",
+        "31/10/26",
+        "Produção",
+        "",
+        "Empresa",
+        "DTI",
+        "Empresa",
+        "DTI",
+        "Empresa",
+        "DTI",
         "Pendencias",
     ]
-    assert content[1][0:4] == ["Faculdade", "Modelo A", "", "SERIAL1"]
-    assert content[2] == []
-    assert content[3][0] == "Origem"
-    assert content[1][11] == "=J2-H2"
-    assert content[1][12] == "0,30"
-    assert content[1][13].startswith("=L2*$E$")
-    assert content[1][14:17] == ["147,00", "147,00", "147,30"]
-    assert content[1][17] == "=N2+P2"
-    assert content[4] == ["PDF", "=M2", "=O2", "=B5+C5"]
-    assert content[5] == [
-        "Zabbix",
-        "=((B9+C9-ABS(B9-C9))/2)*E9+((B10+C10-ABS(B10-C10))/2)*E10",
-        "=P2",
-        "=B6+C6",
+    assert content[4][0:11] == [
+        "Setor 1",
+        "M428FDW",
+        "M428FDW",
+        "TESTE123",
+        "100",
+        "110",
+        "=F5-E5",
+        "100",
+        "110",
+        "=I5-H5",
+        "0,03",
     ]
-    assert content[7][0] == "Categoria"
-    assert content[8][0] == "PB"
-    assert content[8][1] == "=L2"
-    assert content[8][3] == "=(B9-C9+ABS(B9-C9))/2"
-    assert content[8][4] == "0,03"
-    assert content[8][5] == "=D9*E9"
-    assert content[8][-1] == "=((B9+C9-ABS(B9-C9))/2)*E9+P2+F9"
-    assert content[10][0] == "TOTAL"
-    assert content[10][-1] == "=D6+F11"
-    raw_csv = output.read_text(encoding="utf-8-sig")
-    assert '"=MIN(' not in raw_csv
-    assert '"=MAX(' not in raw_csv
-    assert "'=((B9" not in raw_csv
+    assert content[4][11:17] == [
+        "=G5*K5",
+        "=J5*K5",
+        "147,00",
+        "=N5",
+        "=L5+N5",
+        "=M5+O5",
+    ]
+    assert content[5][10] == "0,03"
+    assert content[5][13:17] == ["0,00", "=N6", "=L6+N6", "=M6+O6"]
+    assert content[6][10] == "0,15"
+    assert content[6][13:17] == ["89,00", "=N7", "=L7+N7", "=M7+O7"]
+    assert content[7][0] == "TOTAL"
+    assert content[7][15:17] == ["=P5+P6+P7", "=Q5+Q6+Q7"]
     with pytest.raises(FileExistsError):
-        cli.write_csv(output, [])
+        cli.write_csv(output, [], 10, 2026)
 
 
 def test_cli_validates_period_and_writes_csv(
@@ -549,12 +562,46 @@ def test_demo_cli_generates_report_without_environment_or_network(
     )
     output = tmp_path / "demo.csv"
     assert cli.main(["--period", "10-2026", "--demo", "--output", str(output)]) == 0
-    assert "Relatório gerado" in capsys.readouterr().out
+    command_output = capsys.readouterr().out
+    assert "Relatório gerado" in command_output
+    assert "Linhas para análise: 0" in command_output
     with output.open(encoding="utf-8-sig", newline="") as source:
         content = list(csv.reader(source, delimiter=";"))
-    assert content[1][3] == "TESTE123"
-    assert content[1][13].startswith("=L2*$E$")
-    assert content[1][17] == "=N2+P2"
+    assert content[3][4:6] == ["01/10/26", "31/10/26"]
+    assert content[4][0:4] == ["Setor 1", "M428FDW", "M428FDW", "TESTE123"]
+    assert content[4][6:17] == [
+        "=F5-E5",
+        "100",
+        "110",
+        "=I5-H5",
+        "0,03",
+        "=G5*K5",
+        "=J5*K5",
+        "147,00",
+        "=N5",
+        "=L5+N5",
+        "=M5+O5",
+    ]
+    assert content[5][0:4] == ["Setor 2", "E57540DN", "E57540DN", "TESTECLR"]
+    assert content[6][10:17] == [
+        "0,15",
+        "=G7*K7",
+        "=J7*K7",
+        "89,00",
+        "=N7",
+        "=L7+N7",
+        "=M7+O7",
+    ]
+    assert content[-1][15:17] == ["=P5+P6+P7", "=Q5+Q6+Q7"]
+
+    leap_year_output = tmp_path / "demo-fevereiro.csv"
+    assert (
+        cli.main(["--period", "02-2024", "--demo", "--output", str(leap_year_output)])
+        == 0
+    )
+    with leap_year_output.open(encoding="utf-8-sig", newline="") as source:
+        leap_year_content = list(csv.reader(source, delimiter=";"))
+    assert leap_year_content[3][4:6] == ["01/02/24", "29/02/24"]
 
 
 def test_cli_check_config_and_error_paths(

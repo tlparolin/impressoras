@@ -128,11 +128,10 @@ corretamente os equipamentos, os consumos, os valores e as inconsistências.
 - **RF-018:** O sistema deverá operar somente para consulta e análise, sem alterar dados do Zabbix ou modificar o
   relatório PDF original.
 - **RF-019:** As regras de negócio deverão possuir testes automatizados utilizando `pytest`.
-- **RF-020:** Os limites mensais de impressões PB e coloridas serão aplicados separadamente sobre a soma dos consumos de
-  todas as impressoras da respectiva categoria, sem limite individual por equipamento.
-- **RF-021:** O volume que exceder o limite mensal será tratado como uma cobrança extra compartilhada da categoria, sem
-  atribuição a uma impressora específica. O relatório deverá separar o volume dentro do limite e o excedente, aplicando
-  a mesma tarifa por página às duas parcelas e sem duplicar valores.
+- **RF-020:** O custo de cópia de cada linha será determinado pela categoria PB ou colorida e aplicado individualmente à
+  produção da Empresa e à produção da DTI.
+- **RF-021:** O CSV de medição não aplicará limite mensal compartilhado nem distribuirá excedentes por categoria. Seus
+  valores variáveis serão produção multiplicada pelo custo de cópia e os totais serão a soma dos valores por equipamento.
 - **RF-022:** O período mensal informado pela linha de comando deverá utilizar o formato `MM-YYYY`, com mês válido de
   `01` a `12` e ano maior que zero.
 - **RF-023:** Os dados consultados no Zabbix e extraídos ou tratados durante a conferência deverão permanecer em
@@ -146,25 +145,26 @@ corretamente os equipamentos, os consumos, os valores e as inconsistências.
 - **RF-026:** A consulta de hosts deverá ficar restrita a um único grupo, cujo nome exato será configurado pela variável
   `ZABBIX_HOST_GROUP` no `.env`. O sistema deverá resolver o identificador do grupo pela API oficial e falhar
   explicitamente se o grupo não existir.
-- **RF-027:** O CSV deverá apresentar três tabelas sequenciais separadas por linhas em branco: dados por equipamento na
-  ordem definida no README; totais variáveis, fixos e gerais do PDF e do Zabbix; e consumo, limite, excedente, tarifa e
-  valor a pagar por categoria, com total consolidado. O setor deverá omitir o prefixo “Universidade Estadual Paulista”.
-- **RF-028:** O valor variável do Zabbix apresentado na tabela financeira deverá limitar-se ao volume dentro do limite
-  mensal. O valor do excedente será somado separadamente para calcular o total mensal a pagar.
-- **RF-029:** Os campos derivados do relatório CSV deverão ser expressos como fórmulas de planilha, incluindo produção
-  Zabbix, valores variáveis e totais calculados, consumo mensal, volume e valor excedente, e total mensal a pagar. As
-  fórmulas deverão referenciar as leituras, tarifas, limites e valores fixos presentes no próprio CSV para permitir o
-  recálculo após edição no Excel ou LibreOffice.
+- **RF-027:** O CSV deverá apresentar uma tabela única com título, cabeçalhos agrupados, dados por equipamento e uma
+  linha final de totais. As colunas deverão apresentar leituras e produção da Empresa e da DTI, custo de cópia, valores
+  variáveis, valores fixos, valores totais e pendências. O setor deverá omitir o prefixo “Universidade Estadual Paulista”.
+- **RF-028:** As datas das leituras no cabeçalho deverão corresponder ao primeiro e ao último dia do mês informado. A
+  produção de cada origem será a diferença entre as leituras final e inicial. O custo de cópia será selecionado pela
+  categoria PB ou colorida. O valor variável da Empresa e da DTI será sua produção multiplicada pelo custo de cópia. O
+  valor fixo será obtido da tarifa fixa de equipamento correspondente à categoria e contabilizado uma vez por número de
+  série. O valor total de cada origem será a soma do respectivo valor variável e fixo.
+- **RF-029:** Os campos derivados do relatório CSV deverão ser expressos como fórmulas de planilha, incluindo as
+  produções, valores variáveis, valores totais por equipamento e totais finais da coluna Valor Total para Empresa e DTI.
+  As fórmulas deverão referenciar as leituras e tarifas presentes no próprio CSV para permitir o recálculo após edição no
+  Excel ou LibreOffice.
 - **RF-030:** O CSV deverá usar ponto e vírgula como delimitador de colunas e vírgula como separador decimal para valores
   numéricos, preservando as fórmulas de planilha.
 
-### Apuração dos limites e excedentes
+### Apuração dos valores de cópia
 
-Para cada categoria (PB e colorida), o sistema deverá somar o consumo mensal de todas as impressoras antes de aplicar o
-limite contratual. O volume dentro do limite será o menor entre o consumo total da categoria e seu limite mensal. O
-excedente será a diferença positiva entre o consumo total e o limite. Ambos os volumes serão valorados com a mesma
-tarifa por página configurada no ambiente. O excedente pertence ao total compartilhado da categoria e não deverá ser
-distribuído nem apresentado como pertencente a equipamentos individuais.
+Para cada linha, o sistema deverá aplicar a tarifa PB ou colorida configurada no ambiente à produção da Empresa e da DTI.
+O CSV deverá apresentar os valores calculados por equipamento, o valor fixo configurado uma única vez por número de
+série e os dois totais finais da coluna Valor Total.
 
 ### Entidades principais
 

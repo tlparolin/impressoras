@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import calendar
 import csv
 import json
 import os
@@ -121,190 +122,158 @@ def _load_dotenv(path: Path = Path(".env")) -> None:
             os.environ.setdefault(key, value)
 
 
-def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
-    """Grava as tabelas de equipamentos, valores e limites sem sobrescrever."""
+def write_csv(path: Path, rows: list[dict[str, str]], month: int, year: int) -> None:
+    """Grava a medição mensal em uma tabela com fórmulas de planilha."""
     if path.exists():
         raise FileExistsError(f"O arquivo de saída já existe: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x", encoding="utf-8-sig", newline="") as output:
         writer = csv.writer(output, delimiter=";")
-        equipment_headers = [
-            "Setor",
-            "Modelo pdf",
-            "Modelo zabbix",
-            "Numero de série",
-            "Leitura inicial pdf",
-            "Leitura final pdf",
-            "Produção pdf",
-            "Leitura inicial zabbix",
-            "Horario inicial zabbix",
-            "Leitura final zabbix",
-            "Horario final zabbix",
-            "Produção zabbix",
-            "Valor variavel pdf",
-            "Valor variavel calculado",
-            "Valor fixo pdf",
-            "Valor fixo programado",
-            "Valor total pdf",
-            "Valor total calculado",
-            "Pendencias",
-        ]
-        equipment_fields = [
-            "setor",
-            "modelo_pdf",
-            "modelo_zabbix",
-            "numero_serie",
-            "leitura_inicial_pdf",
-            "leitura_final_pdf",
-            "producao_pdf",
-            "leitura_inicial_zabbix",
-            "horario_inicial_zabbix",
-            "leitura_final_zabbix",
-            "horario_final_zabbix",
-            "producao_zabbix",
-            "valor_variavel_pdf",
-            "valor_variavel_calculado",
-            "valor_fixo_pdf",
-            "valor_fixo_programado",
-            "valor_total_pdf",
-            "valor_total_calculado",
-            "pendencias",
-        ]
         equipment_rows = [
             row for row in rows if not row.get("tipo", "").startswith("RESUMO")
         ]
         categories = [row for row in rows if row.get("tipo") == "RESUMO_CATEGORIA"]
-        equipment_first_row = 2
-        financial_header_row = len(equipment_rows) + 3
-        pdf_total_row = financial_header_row + 1
-        zabbix_total_row = financial_header_row + 2
-        monthly_header_row = financial_header_row + 4
-        category_rows = {
-            row["categoria"]: monthly_header_row + index + 1
-            for index, row in enumerate(categories)
-        }
+        category_rates = {row["categoria"]: row["tarifa"] for row in categories}
+        first_date = f"01/{month:02d}/{year % 100:02d}"
+        last_day = calendar.monthrange(year, month)[1]
+        last_date = f"{last_day:02d}/{month:02d}/{year % 100:02d}"
+        writer.writerow(["Medição do Contrato de Outsourcing de Impressão"] + [""] * 17)
+        writer.writerow([])
+        writer.writerow(
+            [
+                "",
+                "",
+                "",
+                "",
+                "Empresa",
+                "",
+                "",
+                "DTI",
+                "",
+                "",
+                "Custo de Cópia",
+                "Valor Variável",
+                "",
+                "Valor Fixo",
+                "",
+                "Valor Total",
+                "",
+                "Pendências",
+            ]
+        )
+        writer.writerow(
+            [
+                "Setor",
+                "Modelo",
+                "Modelo DTI",
+                "Numero de série",
+                first_date,
+                last_date,
+                "Produção",
+                first_date,
+                last_date,
+                "Produção",
+                "",
+                "Empresa",
+                "DTI",
+                "Empresa",
+                "DTI",
+                "Empresa",
+                "DTI",
+                "Pendencias",
+            ]
+        )
 
-        def sum_formula(references: list[str]) -> str:
-            return "=" + "+".join(references) if references else "=0"
+        def formula_sum(column: str, first_row: int, last_row: int) -> str:
+            if first_row > last_row:
+                return "=0"
+            return "=" + "+".join(
+                f"{column}{row_number}" for row_number in range(first_row, last_row + 1)
+            )
 
-        writer.writerow(equipment_headers)
-        equipment_sheet_rows: list[int] = []
-        monetary_fields = {
-            "valor_variavel_pdf",
-            "valor_fixo_pdf",
-            "valor_fixo_programado",
-            "valor_total_pdf",
-        }
+        data_first_row = 5
         for index, row in enumerate(equipment_rows):
-            sheet_row = equipment_first_row + index
-            equipment_sheet_rows.append(sheet_row)
-            values = [row.get(field, "") for field in equipment_fields]
-            for field_index, field in enumerate(equipment_fields):
-                if field in monetary_fields:
-                    values[field_index] = values[field_index].replace(".", ",")
-            initial = values[7]
-            final = values[9]
+            sheet_row = data_first_row + index
             category = row.get("categoria", "")
-            production_formula = bool(initial and final and category in category_rows)
-            if production_formula:
-                values[11] = f"=J{sheet_row}-H{sheet_row}"
-                rate_row = category_rows[category]
-                values[13] = f"=L{sheet_row}*$E${rate_row}"
-                values[17] = f"=N{sheet_row}+P{sheet_row}"
-            writer.writerow(values)
-
-        writer.writerow([])
-        writer.writerow(
-            [
-                "Origem",
-                "Valor variavel total",
-                "Valor fixo total",
-                "Valor total (variavel + fixo)",
-            ]
-        )
-        pdf_variable_formula = sum_formula(
-            [f"M{sheet_row}" for sheet_row in equipment_sheet_rows]
-        )
-        pdf_fixed_formula = sum_formula(
-            [f"O{sheet_row}" for sheet_row in equipment_sheet_rows]
-        )
-        writer.writerow(
-            [
-                "PDF",
-                pdf_variable_formula,
-                pdf_fixed_formula,
-                f"=B{pdf_total_row}+C{pdf_total_row}",
-            ]
-        )
-        zabbix_variable_parts = [
-            f"((B{category_rows[row['categoria']]}+C{category_rows[row['categoria']]}-ABS(B{category_rows[row['categoria']]}-C{category_rows[row['categoria']]}))/2)*E{category_rows[row['categoria']]}"
-            for row in categories
-        ]
-        fixed_formula = sum_formula(
-            [f"P{sheet_row}" for sheet_row in equipment_sheet_rows]
-        )
-        writer.writerow(
-            [
-                "Zabbix",
-                sum_formula(zabbix_variable_parts),
-                fixed_formula,
-                f"=B{zabbix_total_row}+C{zabbix_total_row}",
-            ]
-        )
-
-        writer.writerow([])
-        writer.writerow(
-            [
-                "Categoria",
-                "Consumo total do mês",
-                "Limite mensal de contrato",
-                "Volume excedente",
-                "Tarifa",
-                "Valor total do excedente",
-                "Valor total do mês a pagar",
-            ]
-        )
-        for row in categories:
-            category = row["categoria"]
-            sheet_row = category_rows[category]
-            production_references = [
-                f"L{equipment_first_row + index}"
-                for index, equipment_row in enumerate(equipment_rows)
-                if equipment_row.get("categoria") == category
-                and equipment_row.get("leitura_inicial_zabbix")
-                and equipment_row.get("leitura_final_zabbix")
-            ]
-            fixed_references = [
-                f"P{equipment_first_row + index}"
-                for index, equipment_row in enumerate(equipment_rows)
-                if equipment_row.get("categoria") == category
-                and equipment_row.get("valor_fixo_programado")
-            ]
+            rate = category_rates.get(category, "")
+            fixed = row.get("valor_fixo_programado", "")
+            fixed_value = (
+                fixed.replace(".", ",") if fixed else ("0,00" if category else "")
+            )
+            company_initial = row.get("leitura_inicial_pdf", "")
+            company_final = row.get("leitura_final_pdf", "")
+            dti_initial = row.get("leitura_inicial_zabbix", "")
+            dti_final = row.get("leitura_final_zabbix", "")
+            company_production = (
+                f"=F{sheet_row}-E{sheet_row}"
+                if company_initial and company_final
+                else ""
+            )
+            dti_production = (
+                f"=I{sheet_row}-H{sheet_row}" if dti_initial and dti_final else ""
+            )
+            rate_value = rate.replace(".", ",")
+            company_variable = (
+                f"=G{sheet_row}*K{sheet_row}" if company_production and rate else ""
+            )
+            dti_variable = (
+                f"=J{sheet_row}*K{sheet_row}" if dti_production and rate else ""
+            )
+            fixed_company = fixed_value
+            fixed_dti = f"=N{sheet_row}" if fixed_value else ""
+            company_total = (
+                f"=L{sheet_row}+N{sheet_row}"
+                if company_variable and fixed_value
+                else ""
+            )
+            dti_total = (
+                f"=M{sheet_row}+O{sheet_row}" if dti_variable and fixed_value else ""
+            )
             writer.writerow(
                 [
-                    category,
-                    sum_formula(production_references),
-                    row.get("limite_mensal", ""),
-                    f"=(B{sheet_row}-C{sheet_row}+ABS(B{sheet_row}-C{sheet_row}))/2",
-                    row.get("tarifa", "").replace(".", ","),
-                    f"=D{sheet_row}*E{sheet_row}",
-                    f"=((B{sheet_row}+C{sheet_row}-ABS(B{sheet_row}-C{sheet_row}))/2)*E{sheet_row}+{sum_formula(fixed_references)[1:]}+F{sheet_row}",
+                    row.get("setor", ""),
+                    row.get("modelo_pdf", ""),
+                    row.get("modelo_zabbix", ""),
+                    row.get("numero_serie", ""),
+                    company_initial,
+                    company_final,
+                    company_production,
+                    dti_initial,
+                    dti_final,
+                    dti_production,
+                    rate_value,
+                    company_variable,
+                    dti_variable,
+                    fixed_company,
+                    fixed_dti,
+                    company_total,
+                    dti_total,
+                    row.get("pendencias", ""),
                 ]
             )
-        if categories:
-            monthly_total_row = monthly_header_row + len(categories) + 1
-            category_sheet_rows = list(category_rows.values())
-            writer.writerow(
-                [
-                    "TOTAL",
-                    sum_formula([f"B{row}" for row in category_sheet_rows]),
-                    sum_formula([f"C{row}" for row in category_sheet_rows]),
-                    sum_formula([f"D{row}" for row in category_sheet_rows]),
-                    "",
-                    sum_formula([f"F{row}" for row in category_sheet_rows]),
-                    f"=D{zabbix_total_row}+F{monthly_total_row}",
-                ]
-            )
+        total_row = data_first_row + len(equipment_rows)
+        writer.writerow(
+            [
+                "TOTAL",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                formula_sum("P", data_first_row, total_row - 1),
+                formula_sum("Q", data_first_row, total_row - 1),
+                "",
+            ]
+        )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -375,9 +344,13 @@ def main(argv: list[str] | None = None) -> int:
             _load_dotenv()
             config = validate_configuration(os.environ)
             result_rows = run_reconciliation(args.pdf, month, year, config)
-        write_csv(output_path, result_rows)
+        write_csv(output_path, result_rows, month, year)
         print(f"Relatório gerado: {output_path}")
-        pending = sum(1 for row in result_rows if row.get("status") != "CONFERIDO")
+        pending = sum(
+            1
+            for row in result_rows
+            if row.get("status") in {"PENDENTE", "ANOMALIA", "DIVERGENTE"}
+        )
         print(f"Linhas para análise: {pending}")
         return 0
     except (
