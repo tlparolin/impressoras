@@ -4,14 +4,105 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import os
 import sys
 from datetime import datetime
 from decimal import InvalidOperation
 from pathlib import Path
-from zoneinfo import ZoneInfoNotFoundError
+from unittest.mock import patch
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from project import reconcile
 from project.reconcile import ReportError, run_reconciliation, validate_configuration
+
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+
+
+def _run_demo(month: int, year: int) -> list[dict[str, str]]:
+    """Executa a reconciliação com demonstrativo e históricos sintéticos."""
+    environment = {
+        "ZABBIX_API_URL": "https://zabbix.invalid/api_jsonrpc.php",
+        "ZABBIX_API_TOKEN": "token-sintetico-demo",
+        "ZABBIX_HOST_GROUP": "Impressoras",
+        "ZABBIX_ITEM_KEY_TOTAL_PAGES": "printer.pages.total",
+        "ZABBIX_ITEM_KEY_BW_PAGES": "printer.pages.bw",
+        "ZABBIX_ITEM_KEY_COLOR_PAGES": "printer.pages.color",
+        "ZABBIX_REQUEST_TIMEOUT_SECONDS": "5",
+        "TIMEZONE_APURACAO": "America/Sao_Paulo",
+        "TARIFA_IMPRESSAO_PB": "0.03",
+        "TARIFA_IMPRESSAO_COLOR": "0.15",
+        "TARIFA_FIXA_EQUIPAMENTO_PB": "147.00",
+        "TARIFA_FIXA_EQUIPAMENTO_COLOR": "89.00",
+        "LIMITE_MENSAL_IMPRESSOES_PB": "15",
+        "LIMITE_MENSAL_IMPRESSOES_COLOR": "10",
+    }
+    config = validate_configuration(environment)
+    sample_hosts = json.loads(
+        (DATA_DIR / "zabbix_hosts_sample.json").read_text(encoding="utf-8")
+    )
+    sample_text = (DATA_DIR / "demonstrativo_sample.txt").read_text(encoding="utf-8")
+
+    class SamplePage:
+        def extract_text(self, extraction_mode: str) -> str:
+            if extraction_mode != "layout":
+                raise ValueError("Modo de extração sintética inesperado")
+            return sample_text
+
+    class SampleReader:
+        def __init__(self, _: Path) -> None:
+            self.pages = [SamplePage()]
+
+    item_keys = {
+        "10001": {"printer.pages.total": "item-1"},
+        "10002": {"printer.pages.bw": "item-2", "printer.pages.color": "item-3"},
+    }
+    timezone = ZoneInfo("America/Sao_Paulo")
+    start = int(datetime(year, month, 1, tzinfo=timezone).timestamp())
+    if month == 12:
+        next_month = datetime(year + 1, 1, 1, tzinfo=timezone)
+    else:
+        next_month = datetime(year, month + 1, 1, tzinfo=timezone)
+    end = int(next_month.timestamp()) - 1
+    histories = {
+        "item-1": [
+            {"clock": str(start), "value": "100"},
+            {"clock": str(end), "value": "110"},
+        ],
+        "item-2": [
+            {"clock": str(start), "value": "1000"},
+            {"clock": str(end), "value": "1010"},
+        ],
+        "item-3": [
+            {"clock": str(start), "value": "500"},
+            {"clock": str(end), "value": "520"},
+        ],
+    }
+
+    def sample_rpc(
+        _url: str, _token: str, _timeout: int, method: str, params: dict[str, object]
+    ) -> object:
+        if method == "hostgroup.get":
+            return [{"groupid": "42"}]
+        if method == "host.get":
+            return sample_hosts
+        if method == "item.get":
+            hostid = str(params["hostids"][0])
+            return [
+                {"key_": key, "itemid": itemid}
+                for key, itemid in item_keys[hostid].items()
+            ]
+        if method == "history.get":
+            return histories[str(params["itemids"][0])]
+        raise RuntimeError(f"Método sintético não suportado: {method}")
+
+    with (
+        patch.object(reconcile, "PdfReader", SampleReader),
+        patch.object(reconcile, "_json_rpc", sample_rpc),
+    ):
+        return run_reconciliation(
+            DATA_DIR / "Demonstrativo_exemplo.pdf", month, year, config
+        )
 
 
 def _load_dotenv(path: Path = Path(".env")) -> None:
@@ -236,6 +327,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Valida a configuração sem consultar o Zabbix.",
     )
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Gera um relatório com demonstrativo e dados sintéticos, sem Zabbix ou .env.",
+    )
     return parser
 
 
@@ -255,19 +351,30 @@ def main(argv: list[str] | None = None) -> int:
     """Executa a CLI e retorna um código de saída compatível com shell."""
     parser = build_parser()
     args = parser.parse_args(argv)
-    if not args.check_config and (not args.period or not args.pdf):
-        parser.error("informe --period e --pdf, ou utilize --check-config")
+    if args.demo and args.pdf:
+        parser.error("--demo utiliza dados sintéticos e não aceita --pdf")
+    if args.demo and args.check_config:
+        parser.error("--demo não pode ser combinado com --check-config")
+    if not args.check_config and (not args.period or (not args.pdf and not args.demo)):
+        parser.error(
+            "informe --period e --pdf, ou --period e --demo, ou --check-config"
+        )
 
-    _load_dotenv()
     try:
-        config = validate_configuration(os.environ)
         if args.check_config:
+            _load_dotenv()
+            validate_configuration(os.environ)
             print("Configuração válida.")
             return 0
 
         month, year = _validate_period(args.period)
         output_path = args.output or Path(f"conferencia-{month:02d}-{year}.csv")
-        result_rows = run_reconciliation(args.pdf, month, year, config)
+        if args.demo:
+            result_rows = _run_demo(month, year)
+        else:
+            _load_dotenv()
+            config = validate_configuration(os.environ)
+            result_rows = run_reconciliation(args.pdf, month, year, config)
         write_csv(output_path, result_rows)
         print(f"Relatório gerado: {output_path}")
         pending = sum(1 for row in result_rows if row.get("status") != "CONFERIDO")

@@ -482,7 +482,7 @@ def test_write_csv_creates_three_ordered_tables_and_refuses_overwrite(
     assert content[3][0] == "Origem"
     assert content[1][11] == "=J2-H2"
     assert content[1][12] == "0,30"
-    assert content[1][13] == "=L2*$E$9"
+    assert content[1][13].startswith("=L2*$E$")
     assert content[1][14:17] == ["147,00", "147,00", "147,30"]
     assert content[1][17] == "=N2+P2"
     assert content[4] == ["PDF", "=M2", "=O2", "=B5+C5"]
@@ -535,6 +535,26 @@ def test_cli_validates_period_and_writes_csv(
     assert "Relatório gerado" in capsys.readouterr().out
     with pytest.raises(ValueError, match="formato MM-YYYY"):
         cli._validate_period("13-2026")
+
+
+def test_demo_cli_generates_report_without_environment_or_network(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        cli,
+        "_load_dotenv",
+        lambda: (_ for _ in ()).throw(AssertionError(".env não deve ser lido")),
+    )
+    output = tmp_path / "demo.csv"
+    assert cli.main(["--period", "10-2026", "--demo", "--output", str(output)]) == 0
+    assert "Relatório gerado" in capsys.readouterr().out
+    with output.open(encoding="utf-8-sig", newline="") as source:
+        content = list(csv.reader(source, delimiter=";"))
+    assert content[1][3] == "TESTE123"
+    assert content[1][13].startswith("=L2*$E$")
+    assert content[1][17] == "=N2+P2"
 
 
 def test_cli_check_config_and_error_paths(

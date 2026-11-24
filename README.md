@@ -70,7 +70,22 @@ Os argumentos previstos para a conferência são:
 - `-i`, `--pdf ARQUIVO`: PDF de faturamento do fornecedor.
 - `-o`, `--output ARQUIVO`: caminho do CSV; padrão: `conferencia-MM-YYYY.csv` no diretório atual.
 - `--check-config`: valida o `.env` sem fazer chamadas ao Zabbix.
+- `--demo`: executa a conferência com dados sintéticos versionados, sem exigir `.env`, Zabbix ou PDF original. Use junto
+  de `--period`.
 - `-h`, `--help`: exibe a ajuda da CLI.
+
+### Demonstração reproduzível
+
+Qualquer pessoa pode gerar um CSV de exemplo após instalar as dependências, mesmo sem acesso ao ambiente da empresa:
+
+```bash
+uv run python -m project --period 10-2026 --demo --output outputs/conferencia-demo-10-2026.csv
+```
+
+Essa opção usa `data/demonstrativo_sample.txt` e `data/zabbix_hosts_sample.json`, com tarifas e históricos simulados em
+memória. O programa percorre as mesmas regras de reconciliação e o mesmo gerador CSV da execução normal; o resultado
+ilustra equipamentos conferidos, fórmulas, totais, limites e excedentes. Os dados são fictícios e não representam uma
+fatura ou medições reais. Escolha um nome de saída que ainda não exista, pois arquivos existentes não são sobrescritos.
 
 Exemplo de execução:
 
@@ -87,6 +102,12 @@ calculados são gravados como fórmulas, incluindo produção e valores por equi
 excedentes e total a pagar. Ao abrir ou importar o CSV no Excel ou LibreOffice, as fórmulas podem ser recalculadas quando
 as leituras, tarifas ou limites forem alterados. O CSV usa ponto e vírgula para separar colunas e vírgula como separador
 decimal, facilitando a abertura em planilhas configuradas para português. O arquivo usa codificação UTF-8 com BOM.
+
+Ao importar o CSV no LibreOffice Calc ou no Excel, selecione `;` como separador de colunas e mantenha as células com
+fórmulas no tipo **Padrão/Geral** (não importe essas colunas como texto). Fórmulas são os campos cujo conteúdo começa
+com `=`; habilite a opção de reconhecer/avaliar fórmulas durante a importação para que a planilha as calcule, em vez de
+exibir a expressão como texto. No Calc, confira a opção **Detectar números especiais** e o idioma/localidade da planilha;
+no Excel, escolha formato de coluna **Geral** no assistente de importação.
 
 O programa interpreta o leiaute tabular conhecido do demonstrativo, consulta hosts e históricos pela API oficial somente
 de leitura do Zabbix e mantém os dados em memória. Compara a produção por equipamento e calcula os totais globais PB e
