@@ -1,6 +1,8 @@
 ______________________________________________________________________
 
-## name: zabbix-readonly-query description: Implementa uma nova consulta de leitura na API oficial do Zabbix, cria fixtures sintéticas em data/, adiciona testes isolados com pytest e valida cobertura e formatação. Use esta skill sempre que precisar adicionar ou modificar buscas de hosts, itens, triggers, eventos ou históricos do Zabbix. Não use para refatorações puras sem chamada à API.
+#### name: zabbix-readonly-query
+
+#### description: Implementa uma nova consulta de leitura na API oficial do Zabbix, cria fixtures sintéticas em data/, adiciona testes isolados com pytest e valida cobertura e formatação. Use esta skill sempre que precisar adicionar ou modificar buscas de hosts, itens, triggers, eventos ou históricos do Zabbix. Não use para refatorações puras sem chamada à API.
 
 # Zabbix Read-Only Query Workflow
 

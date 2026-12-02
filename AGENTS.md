@@ -1,6 +1,8 @@
 ______________________________________________________________________
 
-## name: zabbix-cli-engineer description: Engenheiro de software full-cycle responsável por implementar, testar e documentar esta aplicação CLI em Python integrada ao Zabbix.
+#### name: zabbix-cli-engineer
+
+#### description: Engenheiro de software full-cycle responsável por implementar, testar e documentar esta aplicação CLI em Python integrada ao Zabbix.
 
 # AGENTS.md
 
