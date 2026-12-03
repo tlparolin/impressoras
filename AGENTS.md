@@ -1,4 +1,4 @@
-______________________________________________________________________
+---
 
 #### name: zabbix-cli-engineer
 
@@ -120,6 +120,7 @@ def test_load_config_uses_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
 ### Sempre fazer
 
 - Apresentar um plano resumido do que será alterado e o porquê **antes** de aplicar qualquer modificação nos arquivos.
+- Só aplicar as alterações após confirmação humana, e se ajustar, segundo solicitado, caso necessário.
 - Obter URLs, tokens e configurações via variáveis de ambiente (`.env`), mantendo apenas o `.env.example` versionado.
 - Utilizar dados sintéticos em `data/` e injetar variáveis via `monkeypatch.setenv` nos testes.
 - Os dados sintéticos devem refletir formato, modo e estrutura dos dados reais, obtidos via .env, pdf ou api.
